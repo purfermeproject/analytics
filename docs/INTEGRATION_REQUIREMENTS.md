@@ -13,7 +13,7 @@ For each report, please provide an original download, unmodified (a short date r
 | Flipkart Seller Hub | Sales report, Returns report, Settlement / payments report, Inventory listing | **Generic templates.** Column names are not known reliably, so they only match when "Flipkart" is in the path. Returns are detected from "Event Type" text. |
 | Flipkart Ads | Campaign report (and product/keyword if available) | Generic. Unverified. |
 | Shopify | Orders export (CSV), Sales by product, Sessions over time | Orders export uses the documented column set, with order-level values on the first line. Confirm how discounts appear (Lineitem discount vs Discount Amount) for your store. |
-| Meta Ads | Ads Manager exports at campaign / ad set / ad level with the **Day** breakdown | Starter templates. Confirm the purchase column names for your conversion events and the currency suffix. |
+| Meta Ads | Ads Manager exports at campaign / ad set / ad level (Day breakdown optional) | **Campaign template validated** against original monthly exports (Jul–Nov 2026): purchases from Results when the indicator is a pixel purchase, purchase value = Purchase ROAS × spend. Ad set / ad templates still unverified. |
 | Google Ads | Campaign / ad group / keyword / search term reports (UI download with the Day segment) | Starter templates. Title lines and "Total:" rows are handled. |
 | Swiggy Instamart | Sales report, City performance, Inventory report, Ads report | **Generic.** Matches only when "Instamart"/"Swiggy" is in the path. Values are treated as consumer sales (GMV). Set the brand realisation % in Settings. |
 

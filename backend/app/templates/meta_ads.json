@@ -7,35 +7,96 @@
     "granularity": "campaign",
     "verification": "unverified",
     "description": "Ads Manager export at campaign level. Add the Day breakdown for daily data.",
-    "notes": "Starter template based on Ads Manager export column names. Clicks use 'Link clicks' when exported, otherwise 'Clicks (all)'.",
+    "notes": "Validated against original Ads Manager campaign exports (Jul–Nov 2026, default column set: Results / Result indicator / Purchase ROAS, no Campaign ID, no Day breakdown). Purchases and purchase value are derived by the Meta processor. Exports with explicit Purchases / Purchases conversion value columns and a Day breakdown are also supported.",
     "identify": {
-      "filename_patterns": ["campaign", "meta", "facebook"],
-      "signature_headers": ["re:^amount spent", "re:reporting starts", "re:^purchases conversion value|^website purchases conversion value"],
-      "exclude_headers": ["ad set name", "ad name"]
+      "filename_patterns": [
+        "campaign",
+        "meta",
+        "facebook"
+      ],
+      "signature_headers": [
+        "re:^amount spent",
+        "re:reporting starts",
+        "re:^purchases conversion value|^website purchases conversion value|^purchase roas"
+      ],
+      "exclude_headers": [
+        "ad set name",
+        "ad name"
+      ]
     },
     "columns": {
-      "date": ["Day"],
-      "period_start": ["Reporting starts"],
-      "period_end": ["Reporting ends"],
-      "account_id": ["Account ID"],
-      "account_name": ["Account name"],
-      "campaign_id": ["Campaign ID"],
-      "campaign_name": ["Campaign name"],
-      "campaign_status": ["Campaign delivery", "Delivery status", "Delivery"],
-      "campaign_type": ["Objective"],
-      "impressions": ["Impressions"],
-      "clicks": ["Link clicks", "Clicks (all)"],
-      "spend": ["re:^amount spent"],
-      "attributed_orders": ["Purchases", "Website purchases"],
-      "attributed_revenue": ["Purchases conversion value", "Website purchases conversion value"],
-      "attribution_window": ["Attribution setting"],
-      "currency": ["Currency"]
+      "date": [
+        "Day"
+      ],
+      "period_start": [
+        "Reporting starts"
+      ],
+      "period_end": [
+        "Reporting ends"
+      ],
+      "account_id": [
+        "Account ID"
+      ],
+      "account_name": [
+        "Account name"
+      ],
+      "campaign_id": [
+        "Campaign ID"
+      ],
+      "campaign_name": [
+        "Campaign name"
+      ],
+      "campaign_status": [
+        "Campaign delivery",
+        "Delivery status",
+        "Delivery"
+      ],
+      "campaign_type": [
+        "Objective"
+      ],
+      "impressions": [
+        "Impressions"
+      ],
+      "clicks": [
+        "Link clicks",
+        "Clicks (all)"
+      ],
+      "spend": [
+        "re:^amount spent"
+      ],
+      "attributed_orders": [
+        "Purchases",
+        "Website purchases"
+      ],
+      "attributed_revenue": [
+        "Purchases conversion value",
+        "Website purchases conversion value"
+      ],
+      "attribution_window": [
+        "Attribution setting"
+      ],
+      "currency": [
+        "Currency"
+      ]
     },
-    "required_fields": ["campaign_name", "spend"],
-    "key_fields": ["account_id", "campaign_id|campaign_name"],
-    "constants": {"ad_platform": "meta_ads"},
+    "required_fields": [
+      "campaign_name",
+      "spend"
+    ],
+    "key_fields": [
+      "account_id",
+      "campaign_id|campaign_name"
+    ],
+    "constants": {
+      "ad_platform": "meta_ads"
+    },
     "date_mode": "range",
-    "options": {"dayfirst": false, "date_formats": ["%Y-%m-%d"]}
+    "options": {
+      "dayfirst": false,
+      "date_formats": [
+        "%Y-%m-%d"
+      ]
+    }
   },
   {
     "key": "meta_ads_ad_set",
@@ -46,32 +107,86 @@
     "verification": "unverified",
     "notes": "Starter template.",
     "identify": {
-      "filename_patterns": ["ad.?set"],
-      "signature_headers": ["ad set name", "re:^amount spent"],
-      "exclude_headers": ["ad name"]
+      "filename_patterns": [
+        "ad.?set"
+      ],
+      "signature_headers": [
+        "ad set name",
+        "re:^amount spent"
+      ],
+      "exclude_headers": [
+        "ad name"
+      ]
     },
     "columns": {
-      "date": ["Day"],
-      "period_start": ["Reporting starts"],
-      "period_end": ["Reporting ends"],
-      "account_id": ["Account ID"],
-      "campaign_id": ["Campaign ID"],
-      "campaign_name": ["Campaign name"],
-      "ad_group_id": ["Ad set ID"],
-      "ad_group_name": ["Ad set name"],
-      "impressions": ["Impressions"],
-      "clicks": ["Link clicks", "Clicks (all)"],
-      "spend": ["re:^amount spent"],
-      "attributed_orders": ["Purchases", "Website purchases"],
-      "attributed_revenue": ["Purchases conversion value", "Website purchases conversion value"],
-      "attribution_window": ["Attribution setting"],
-      "currency": ["Currency"]
+      "date": [
+        "Day"
+      ],
+      "period_start": [
+        "Reporting starts"
+      ],
+      "period_end": [
+        "Reporting ends"
+      ],
+      "account_id": [
+        "Account ID"
+      ],
+      "campaign_id": [
+        "Campaign ID"
+      ],
+      "campaign_name": [
+        "Campaign name"
+      ],
+      "ad_group_id": [
+        "Ad set ID"
+      ],
+      "ad_group_name": [
+        "Ad set name"
+      ],
+      "impressions": [
+        "Impressions"
+      ],
+      "clicks": [
+        "Link clicks",
+        "Clicks (all)"
+      ],
+      "spend": [
+        "re:^amount spent"
+      ],
+      "attributed_orders": [
+        "Purchases",
+        "Website purchases"
+      ],
+      "attributed_revenue": [
+        "Purchases conversion value",
+        "Website purchases conversion value"
+      ],
+      "attribution_window": [
+        "Attribution setting"
+      ],
+      "currency": [
+        "Currency"
+      ]
     },
-    "required_fields": ["ad_group_name", "spend"],
-    "key_fields": ["account_id", "campaign_id|campaign_name", "ad_group_id|ad_group_name"],
-    "constants": {"ad_platform": "meta_ads"},
+    "required_fields": [
+      "ad_group_name",
+      "spend"
+    ],
+    "key_fields": [
+      "account_id",
+      "campaign_id|campaign_name",
+      "ad_group_id|ad_group_name"
+    ],
+    "constants": {
+      "ad_platform": "meta_ads"
+    },
     "date_mode": "range",
-    "options": {"dayfirst": false, "date_formats": ["%Y-%m-%d"]}
+    "options": {
+      "dayfirst": false,
+      "date_formats": [
+        "%Y-%m-%d"
+      ]
+    }
   },
   {
     "key": "meta_ads_ad",
@@ -82,32 +197,89 @@
     "verification": "unverified",
     "notes": "Starter template.",
     "identify": {
-      "filename_patterns": ["(^|[^a-z])ad[^a-z]"],
-      "signature_headers": ["ad name", "re:^amount spent"]
+      "filename_patterns": [
+        "(^|[^a-z])ad[^a-z]"
+      ],
+      "signature_headers": [
+        "ad name",
+        "re:^amount spent"
+      ]
     },
     "columns": {
-      "date": ["Day"],
-      "period_start": ["Reporting starts"],
-      "period_end": ["Reporting ends"],
-      "account_id": ["Account ID"],
-      "campaign_id": ["Campaign ID"],
-      "campaign_name": ["Campaign name"],
-      "ad_group_id": ["Ad set ID"],
-      "ad_group_name": ["Ad set name"],
-      "ad_id": ["Ad ID"],
-      "ad_name": ["Ad name"],
-      "impressions": ["Impressions"],
-      "clicks": ["Link clicks", "Clicks (all)"],
-      "spend": ["re:^amount spent"],
-      "attributed_orders": ["Purchases", "Website purchases"],
-      "attributed_revenue": ["Purchases conversion value", "Website purchases conversion value"],
-      "attribution_window": ["Attribution setting"],
-      "currency": ["Currency"]
+      "date": [
+        "Day"
+      ],
+      "period_start": [
+        "Reporting starts"
+      ],
+      "period_end": [
+        "Reporting ends"
+      ],
+      "account_id": [
+        "Account ID"
+      ],
+      "campaign_id": [
+        "Campaign ID"
+      ],
+      "campaign_name": [
+        "Campaign name"
+      ],
+      "ad_group_id": [
+        "Ad set ID"
+      ],
+      "ad_group_name": [
+        "Ad set name"
+      ],
+      "ad_id": [
+        "Ad ID"
+      ],
+      "ad_name": [
+        "Ad name"
+      ],
+      "impressions": [
+        "Impressions"
+      ],
+      "clicks": [
+        "Link clicks",
+        "Clicks (all)"
+      ],
+      "spend": [
+        "re:^amount spent"
+      ],
+      "attributed_orders": [
+        "Purchases",
+        "Website purchases"
+      ],
+      "attributed_revenue": [
+        "Purchases conversion value",
+        "Website purchases conversion value"
+      ],
+      "attribution_window": [
+        "Attribution setting"
+      ],
+      "currency": [
+        "Currency"
+      ]
     },
-    "required_fields": ["ad_name", "spend"],
-    "key_fields": ["account_id", "campaign_id|campaign_name", "ad_group_id|ad_group_name", "ad_id|ad_name"],
-    "constants": {"ad_platform": "meta_ads"},
+    "required_fields": [
+      "ad_name",
+      "spend"
+    ],
+    "key_fields": [
+      "account_id",
+      "campaign_id|campaign_name",
+      "ad_group_id|ad_group_name",
+      "ad_id|ad_name"
+    ],
+    "constants": {
+      "ad_platform": "meta_ads"
+    },
     "date_mode": "range",
-    "options": {"dayfirst": false, "date_formats": ["%Y-%m-%d"]}
+    "options": {
+      "dayfirst": false,
+      "date_formats": [
+        "%Y-%m-%d"
+      ]
+    }
   }
 ]
