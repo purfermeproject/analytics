@@ -455,8 +455,16 @@ def profitability(ctx: Ctx, f: Filters, by: str = "channel") -> dict:
     ads = load_ads(ctx.db, f)
     fin = load_financials(ctx.db, f)
     notes: list[str] = []
+    ad_costs = ad_platform_breakdown(ctx, f, ads=ads)
     if sales.empty:
-        return {"rows": [], "totals": None, "provisional": True, "notes": ["No sales data in this period."]}
+        total_ads = sums(ads, ["spend"])["spend"]
+        empty_totals = {k: None for k in ("revenue", "revenue_ex_gst", "net_realised_revenue", "cogs", "gross_profit", "gross_margin_pct",
+                                          "contribution_margin", "contribution_margin_pct", "mer", "break_even_roas", "settlement_amount")}
+        msg = ("No sales reports cover this period, so revenue, gross profit and contribution margin cannot be calculated. "
+               "Upload Shopify orders or marketplace sales reports to complete the P&L.")
+        roas = safe_div(sums(ads, ["attributed_revenue"])["attributed_revenue"], total_ads)
+        return {"by": by, "rows": [], "totals": {**empty_totals, "ad_spend": total_ads, "roas": roas, "provisional": True} if total_ads is not None else None,
+                "provisional": False, "no_sales": True, "ad_costs": ad_costs, "notes": [msg]}
     rev = _row_revenue(sales, ctx.basis)
     ex, unknown_gst = _ex_gst(sales, rev, ctx, prods)
     sales = sales.assign(_rev=rev, _rev_ex=ex, _gst_unknown=unknown_gst)
@@ -468,6 +476,7 @@ def profitability(ctx: Ctx, f: Filters, by: str = "channel") -> dict:
     rows = []
     groups = sales.groupby(key, dropna=False)
     ad_by_channel = ads.groupby("channel")["spend"].sum(min_count=1).to_dict() if not ads.empty else {}
+    attr_by_channel = ads.groupby("channel")["attributed_revenue"].sum(min_count=1).to_dict() if not ads.empty else {}
     fin_by_channel = fin.groupby("platform")[FIN_MEASURES].sum(min_count=1) if not fin.empty else pd.DataFrame()
     chan_rules = ctx.fin.get("channels", {})
     require_settlements = set(ctx.fin.get("require_settlements_for", []))
@@ -529,6 +538,7 @@ def profitability(ctx: Ctx, f: Filters, by: str = "channel") -> dict:
             "gross_margin_pct": safe_div(gross_profit, realised, 100), **fees, "ad_spend": ad_spend,
             "contribution_margin": contribution, "contribution_margin_pct": safe_div(contribution, realised, 100),
             "break_even_roas": safe_div(realised, before_ads) if before_ads and before_ads > 0 else None,
+            "roas": safe_div(attr_by_channel.get(channel), ad_spend) if channel and pd.notna(attr_by_channel.get(channel, np.nan)) else None,
             "settlement_amount": settlement, "cogs_coverage_pct": coverage,
             "provisional": bool(reasons), "provisional_reasons": reasons,
         })
@@ -544,6 +554,7 @@ def profitability(ctx: Ctx, f: Filters, by: str = "channel") -> dict:
         t = {c: tsum(c) for c in ("revenue", "revenue_ex_gst", "net_realised_revenue", "cogs", "gross_profit", "marketplace_commission",
                                   "fulfilment_charges", "shipping_charges", "packaging_cost", "other_deductions", "settlement_amount")}
         t["ad_spend"] = total_ads
+        t["roas"] = safe_div(sums(ads, ["attributed_revenue"])["attributed_revenue"], total_ads)
         fee_total = sum(t[c] or 0 for c in ("marketplace_commission", "fulfilment_charges", "shipping_charges", "packaging_cost", "other_deductions"))
         t["contribution_margin"] = (t["gross_profit"] - fee_total - (total_ads or 0)) if t["gross_profit"] is not None else None
         t["gross_margin_pct"] = safe_div(t["gross_profit"], t["net_realised_revenue"], 100)
@@ -555,7 +566,7 @@ def profitability(ctx: Ctx, f: Filters, by: str = "channel") -> dict:
         totals = t
     notes.append("Fees are taken from settlement reports (absolute values). Costs not present in any report are not estimated "
                  "unless configured in Settings.")
-    return {"by": by, "rows": sorted(rows, key=lambda r: -(r["revenue"] or 0)), "totals": totals,
+    return {"by": by, "rows": sorted(rows, key=lambda r: -(r["revenue"] or 0)), "totals": totals, "ad_costs": ad_costs, "no_sales": False,
             "provisional": any(r["provisional"] for r in rows), "notes": notes}
 
 
