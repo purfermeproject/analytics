@@ -1,0 +1,98 @@
+[
+  {
+    "key": "flipkart_seller_sales_report",
+    "name": "Flipkart Seller Hub – Sales report (generic)",
+    "source_platform": "flipkart_seller",
+    "dataset": "sales_performance",
+    "granularity": "order_line",
+    "verification": "unverified",
+    "description": "Generic order-item level sales report. Matches only when 'Flipkart' appears in the file/ZIP name.",
+    "notes": "Column names are NOT yet validated against an original Flipkart file. Supply a sample report to verify or adjust via Data Mapping.",
+    "identify": {
+      "filename_patterns": ["sales"],
+      "signature_headers": ["re:\\bfsn\\b", "re:order item id", "re:order id"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "date": ["Order Date", "re:^order date", "re:^event date", "Date"],
+      "order_id": ["Order ID", "re:^order id"],
+      "order_line_id": ["Order Item ID", "re:^order item id"],
+      "product_ref": ["FSN", "re:\\bfsn\\b"],
+      "sku": ["SKU", "re:^sku", "re:seller sku"],
+      "product_name_raw": ["Product Title", "re:product title", "re:product name"],
+      "order_status": ["Event Type", "Order Status", "re:^event type", "re:status"],
+      "units_sold": ["Item Quantity", "Quantity", "re:quantity"],
+      "gross_sales": ["re:final invoice amount", "re:invoice amount", "re:selling price", "re:^sale amount"],
+      "taxes": ["re:tax amount", "re:igst amount", "re:total tax"],
+      "state": ["re:delivery state", "re:^state"],
+      "city": ["re:delivery city", "re:^city"]
+    },
+    "required_fields": ["order_id", "units_sold"],
+    "key_fields": ["order_id", "order_line_id|product_ref|sku", "order_status"],
+    "constants": {"platform": "flipkart", "country": "India"},
+    "date_mode": "daily",
+    "options": {"product_ref_type": "flipkart_fsn", "key_includes_period": false}
+  },
+  {
+    "key": "flipkart_seller_returns_report",
+    "name": "Flipkart Seller Hub – Returns report (generic)",
+    "source_platform": "flipkart_seller",
+    "dataset": "sales_performance",
+    "granularity": "order_line",
+    "verification": "unverified",
+    "notes": "Not yet validated against an original Flipkart returns file.",
+    "identify": {
+      "filename_patterns": ["return"],
+      "signature_headers": ["re:return id", "re:return type|return reason"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "date": ["re:^return (requested |created )?date", "re:return date", "Date"],
+      "order_id": ["Order ID", "re:^order id"],
+      "order_line_id": ["Order Item ID", "re:^order item id"],
+      "product_ref": ["FSN", "re:\\bfsn\\b"],
+      "sku": ["SKU", "re:^sku"],
+      "order_status": ["re:return type", "re:return status"],
+      "returned_units": ["re:^quantity", "re:return quantity"]
+    },
+    "required_fields": ["order_id", "returned_units"],
+    "key_fields": ["order_id", "order_line_id|product_ref|sku", "order_status"],
+    "constants": {"platform": "flipkart", "order_status": "return"},
+    "date_mode": "daily",
+    "options": {"product_ref_type": "flipkart_fsn", "key_includes_period": false}
+  },
+  {
+    "key": "flipkart_seller_settlement",
+    "name": "Flipkart Seller Hub – Settlement / payments report (generic)",
+    "source_platform": "flipkart_seller",
+    "dataset": "financial_transactions",
+    "granularity": "transaction",
+    "verification": "unverified",
+    "notes": "Not yet validated against an original Flipkart settlement file.",
+    "identify": {
+      "filename_patterns": ["settlement", "payment"],
+      "signature_headers": ["re:settlement value|bank settlement value|settlement amount", "re:commission"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "transaction_id": ["re:neft id|utr|payment id|transaction id"],
+      "settlement_date": ["re:payment date|settlement date"],
+      "transaction_date": ["re:order date", "re:payment date|settlement date"],
+      "order_id": ["re:^order id"],
+      "product_ref": ["re:\\bfsn\\b"],
+      "sku": ["re:seller sku|^sku"],
+      "revenue": ["re:sale amount|selling price|order item value"],
+      "marketplace_commission": ["re:^commission"],
+      "shipping_charges": ["re:shipping fee"],
+      "fulfilment_charges": ["re:fixed fee|collection fee|pick and pack"],
+      "refunds": ["re:refund"],
+      "taxes": ["re:^taxes|gst on|tcs|tds"],
+      "settlement_amount": ["re:bank settlement value|settlement value|settlement amount"]
+    },
+    "required_fields": ["settlement_amount"],
+    "key_fields": ["transaction_id", "order_id", "product_ref|sku"],
+    "constants": {"platform": "flipkart"},
+    "date_mode": "daily",
+    "options": {"product_ref_type": "flipkart_fsn", "aggregate_duplicate_keys": true}
+  }
+]

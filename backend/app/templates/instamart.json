@@ -1,0 +1,122 @@
+[
+  {
+    "key": "instamart_sales_report",
+    "name": "Swiggy Instamart – Sales report (generic)",
+    "source_platform": "instamart",
+    "dataset": "sales_performance",
+    "granularity": "city_product_daily",
+    "verification": "unverified",
+    "description": "Generic daily item × city sales. Values are consumer-facing sales (GMV); brand revenue is derived using the Instamart revenue rule in Settings. Matches only when 'Instamart'/'Swiggy' appears in the file/ZIP name.",
+    "notes": "Column names are NOT yet validated against an original Instamart file.",
+    "identify": {
+      "filename_patterns": ["sales"],
+      "signature_headers": ["re:item code|item id|sku", "re:gmv|sales|revenue", "re:units|quantity|qty"],
+      "exclude_headers": ["re:spend", "re:impressions"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "date": ["re:^order date", "re:^date"],
+      "product_ref": ["re:^item code", "re:^item id", "re:external item code"],
+      "sku": ["re:^sku"],
+      "product_name_raw": ["re:product name|item name"],
+      "city": ["re:^city"],
+      "units_sold": ["re:units sold|^units|quantity|^qty"],
+      "gross_sales": ["re:^gmv|gross merchandise value|^gross sales|^sales|^revenue"],
+      "net_sales": ["re:^net sales"],
+      "orders": ["re:^orders"]
+    },
+    "required_fields": ["date", "product_ref", "units_sold"],
+    "key_fields": ["city", "product_ref"],
+    "constants": {"platform": "instamart", "country": "India"},
+    "date_mode": "daily",
+    "options": {"product_ref_type": "instamart_item_code"}
+  },
+  {
+    "key": "instamart_city_performance",
+    "name": "Swiggy Instamart – City performance (generic)",
+    "source_platform": "instamart",
+    "dataset": "sales_performance",
+    "granularity": "city_daily",
+    "verification": "unverified",
+    "notes": "Column names are NOT yet validated against an original Instamart file.",
+    "identify": {
+      "filename_patterns": ["city"],
+      "signature_headers": ["re:^city", "re:gmv|sales"],
+      "exclude_headers": ["re:item code|item id|sku", "re:spend"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "date": ["re:^date"],
+      "period_start": ["re:start date"],
+      "period_end": ["re:end date"],
+      "city": ["re:^city"],
+      "units_sold": ["re:units sold|^units|quantity"],
+      "gross_sales": ["re:^gmv|gross merchandise value|^sales"],
+      "orders": ["re:^orders"]
+    },
+    "required_fields": ["city", "gross_sales"],
+    "key_fields": ["city"],
+    "constants": {"platform": "instamart", "country": "India"},
+    "date_mode": "range"
+  },
+  {
+    "key": "instamart_inventory",
+    "name": "Swiggy Instamart – Inventory report (generic)",
+    "source_platform": "instamart",
+    "dataset": "inventory_snapshots",
+    "granularity": "warehouse_product",
+    "verification": "unverified",
+    "notes": "Column names are NOT yet validated against an original Instamart file.",
+    "identify": {
+      "filename_patterns": ["inventory", "stock"],
+      "signature_headers": ["re:item code|item id", "re:stock|inventory|soh"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "snapshot_date": ["re:^date", "re:snapshot"],
+      "product_ref": ["re:^item code", "re:^item id"],
+      "product_name_raw": ["re:product name|item name"],
+      "city": ["re:^city"],
+      "warehouse": ["re:facility|warehouse|^pod|store"],
+      "available_qty": ["re:^soh|stock on hand|available|^inventory|^stock"],
+      "in_transit_qty": ["re:in transit|intransit"],
+      "out_of_stock": ["re:out of stock|oos"]
+    },
+    "required_fields": ["product_ref", "available_qty"],
+    "key_fields": ["product_ref", "warehouse", "city"],
+    "constants": {"platform": "instamart"},
+    "date_mode": "snapshot",
+    "options": {"product_ref_type": "instamart_item_code"}
+  },
+  {
+    "key": "instamart_ads",
+    "name": "Swiggy Instamart – Advertising report (generic)",
+    "source_platform": "instamart",
+    "dataset": "ad_performance",
+    "granularity": "campaign",
+    "verification": "unverified",
+    "notes": "Column names are NOT yet validated against an original Instamart Ads file.",
+    "identify": {
+      "filename_patterns": ["ad", "campaign"],
+      "signature_headers": ["re:campaign", "re:spend|budget", "re:impressions"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "date": ["re:^date"],
+      "period_start": ["re:start date"],
+      "period_end": ["re:end date"],
+      "campaign_id": ["re:campaign id"],
+      "campaign_name": ["re:campaign name", "re:^campaign$"],
+      "impressions": ["re:^impressions"],
+      "clicks": ["re:^clicks"],
+      "spend": ["re:spend|budget consumed|budget spent"],
+      "attributed_orders": ["re:^orders|conversions"],
+      "attributed_units": ["re:units"],
+      "attributed_revenue": ["re:gmv|^sales|revenue"]
+    },
+    "required_fields": ["campaign_name", "spend"],
+    "key_fields": ["campaign_id|campaign_name"],
+    "constants": {"ad_platform": "instamart_ads", "sales_channel": "instamart"},
+    "date_mode": "range"
+  }
+]

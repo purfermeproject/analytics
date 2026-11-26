@@ -1,0 +1,115 @@
+[
+  {
+    "key": "amazon_seller_business_report_child_asin",
+    "name": "Amazon Seller Central – Business Report (by child item)",
+    "source_platform": "amazon_seller",
+    "dataset": "sales_performance",
+    "granularity": "product_period",
+    "verification": "unverified",
+    "description": "Detail Page Sales and Traffic by Child Item. The report has no date column: the period is detected from the file name or set manually before import.",
+    "notes": "Starter template. Validate against an original download.",
+    "identify": {
+      "filename_patterns": ["business.?report", "businessreport", "child"],
+      "signature_headers": ["(child) asin", "units ordered", "ordered product sales"]
+    },
+    "columns": {
+      "product_ref": ["(Child) ASIN", "Child ASIN"],
+      "sku": ["SKU"],
+      "product_name_raw": ["Title"],
+      "sessions": ["Sessions - Total", "Sessions"],
+      "units_sold": ["Units Ordered", "Units ordered"],
+      "gross_sales": ["Ordered Product Sales", "Ordered product sales"],
+      "orders": ["Total Order Items", "Total order items"]
+    },
+    "required_fields": ["product_ref", "units_sold", "gross_sales"],
+    "key_fields": ["product_ref", "sku"],
+    "constants": {"platform": "amazon"},
+    "date_mode": "range",
+    "options": {"product_ref_type": "amazon_asin"}
+  },
+  {
+    "key": "amazon_seller_business_report_by_date",
+    "name": "Amazon Seller Central – Business Report (sales and traffic by date)",
+    "source_platform": "amazon_seller",
+    "dataset": "sales_performance",
+    "granularity": "channel_daily",
+    "verification": "unverified",
+    "notes": "Starter template. Validate against an original download.",
+    "identify": {
+      "filename_patterns": ["business.?report", "by.?date"],
+      "signature_headers": ["ordered product sales", "units ordered", "date"],
+      "exclude_headers": ["(child) asin", "(parent) asin", "child asin", "parent asin"]
+    },
+    "columns": {
+      "date": ["Date"],
+      "gross_sales": ["Ordered Product Sales"],
+      "units_sold": ["Units Ordered"],
+      "orders": ["Total Order Items"],
+      "sessions": ["Sessions - Total", "Sessions"],
+      "refunds": ["re:^refunded product sales"]
+    },
+    "required_fields": ["date", "gross_sales", "units_sold"],
+    "key_fields": [],
+    "constants": {"platform": "amazon"},
+    "date_mode": "daily"
+  },
+  {
+    "key": "amazon_seller_fba_inventory",
+    "name": "Amazon Seller Central – Manage FBA Inventory",
+    "source_platform": "amazon_seller",
+    "dataset": "inventory_snapshots",
+    "granularity": "product",
+    "verification": "unverified",
+    "description": "Snapshot report; the snapshot date is taken from the file name / preamble or set manually.",
+    "notes": "Starter template. Validate against an original download.",
+    "identify": {
+      "filename_patterns": ["inventory", "fba"],
+      "signature_headers": ["afn-fulfillable-quantity", "fnsku"]
+    },
+    "columns": {
+      "snapshot_date": ["snapshot-date", "Date"],
+      "sku": ["sku", "seller-sku"],
+      "product_ref": ["asin"],
+      "product_name_raw": ["product-name"],
+      "available_qty": ["afn-fulfillable-quantity"],
+      "reserved_qty": ["afn-reserved-quantity"],
+      "in_transit_qty": ["afn-inbound-shipped-quantity", "afn-inbound-receiving-quantity"],
+      "damaged_qty": ["afn-unsellable-quantity"],
+      "warehouse": ["fulfillment-center-id"]
+    },
+    "required_fields": ["product_ref", "available_qty"],
+    "key_fields": ["product_ref", "sku", "warehouse"],
+    "constants": {"platform": "amazon"},
+    "date_mode": "snapshot",
+    "options": {"product_ref_type": "amazon_asin"}
+  },
+  {
+    "key": "amazon_seller_settlement_flat_v2",
+    "name": "Amazon Seller Central – Settlement report (flat file V2)",
+    "source_platform": "amazon_seller",
+    "dataset": "financial_transactions",
+    "granularity": "transaction",
+    "verification": "unverified",
+    "description": "One row per amount. The processor classifies each amount (principal, commission, FBA fees, shipping, refunds...) using its amount-description.",
+    "notes": "Starter template. Amount classification rules must be confirmed against an original settlement file.",
+    "identify": {
+      "filename_patterns": ["settlement"],
+      "signature_headers": ["settlement-id", "amount-description", "amount-type"]
+    },
+    "columns": {
+      "transaction_id": ["settlement-id"],
+      "settlement_date": ["deposit-date", "settlement-end-date"],
+      "transaction_date": ["posted-date", "posted-date-time"],
+      "transaction_type": ["transaction-type"],
+      "order_id": ["order-id"],
+      "sku": ["sku"],
+      "settlement_amount": ["amount"],
+      "currency": ["currency"]
+    },
+    "required_fields": ["transaction_id", "settlement_amount"],
+    "key_fields": ["transaction_id", "order_id", "sku", "transaction_type"],
+    "constants": {"platform": "amazon"},
+    "date_mode": "range",
+    "options": {"aggregate_duplicate_keys": true}
+  }
+]

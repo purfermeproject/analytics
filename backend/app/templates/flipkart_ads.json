@@ -1,0 +1,36 @@
+[
+  {
+    "key": "flipkart_ads_campaign",
+    "name": "Flipkart Ads – Campaign report (generic)",
+    "source_platform": "flipkart_ads",
+    "dataset": "ad_performance",
+    "granularity": "campaign",
+    "verification": "unverified",
+    "description": "Generic campaign-level advertising report. Matches only when 'Flipkart' appears in the file/ZIP name.",
+    "notes": "Column names are NOT yet validated against an original Flipkart Ads file.",
+    "identify": {
+      "filename_patterns": ["ad", "campaign"],
+      "signature_headers": ["re:campaign name", "re:ad spend|spend", "re:views|impressions"],
+      "exclude_headers": ["re:ad group name", "re:keyword"],
+      "require_path_keyword": true
+    },
+    "columns": {
+      "date": ["Date", "re:^date"],
+      "period_start": ["re:start date"],
+      "period_end": ["re:end date"],
+      "campaign_id": ["re:campaign id"],
+      "campaign_name": ["re:campaign name"],
+      "campaign_status": ["re:status"],
+      "impressions": ["Views", "Impressions", "re:^views", "re:^impressions"],
+      "clicks": ["Clicks", "re:^clicks"],
+      "spend": ["re:ad spend", "re:^spend", "re:budget spent"],
+      "attributed_orders": ["re:total converted units|converted units|^orders|conversions"],
+      "attributed_units": ["re:units sold"],
+      "attributed_revenue": ["re:total revenue|^revenue|direct revenue|sales"]
+    },
+    "required_fields": ["campaign_name", "spend"],
+    "key_fields": ["campaign_id|campaign_name"],
+    "constants": {"ad_platform": "flipkart_ads", "sales_channel": "flipkart"},
+    "date_mode": "range"
+  }
+]

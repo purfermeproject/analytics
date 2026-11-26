@@ -1,0 +1,136 @@
+[
+  {
+    "key": "google_ads_campaign",
+    "name": "Google Ads – Campaign report",
+    "source_platform": "google_ads",
+    "dataset": "ad_performance",
+    "granularity": "campaign",
+    "verification": "unverified",
+    "description": "Google Ads UI report download at campaign level (add the Day segment for daily data).",
+    "notes": "Starter template based on Google Ads UI column names. Title and date-range lines above the header and 'Total:' rows are handled automatically.",
+    "identify": {
+      "filename_patterns": ["campaign", "google"],
+      "signature_headers": ["re:^impr$", "re:^conv value$|^conversion value", "re:^cost$"],
+      "exclude_headers": ["ad group", "search keyword", "keyword", "search term"]
+    },
+    "columns": {
+      "date": ["Day", "Date"],
+      "account_id": ["Customer ID", "Account ID"],
+      "account_name": ["Account", "Account name"],
+      "campaign_id": ["Campaign ID"],
+      "campaign_name": ["Campaign"],
+      "campaign_status": ["Campaign status", "Campaign state", "Status"],
+      "campaign_type": ["Campaign type", "Advertising channel type"],
+      "currency": ["Currency code", "Currency"],
+      "impressions": ["Impr.", "Impressions"],
+      "clicks": ["Clicks"],
+      "spend": ["Cost"],
+      "attributed_orders": ["Conversions", "Purchases"],
+      "attributed_revenue": ["Conv. value", "Conversion value", "Total conv. value"]
+    },
+    "required_fields": ["campaign_name", "spend"],
+    "key_fields": ["account_id", "campaign_id|campaign_name"],
+    "constants": {"ad_platform": "google_ads"},
+    "date_mode": "range"
+  },
+  {
+    "key": "google_ads_ad_group",
+    "name": "Google Ads – Ad group report",
+    "source_platform": "google_ads",
+    "dataset": "ad_performance",
+    "granularity": "ad_group",
+    "verification": "unverified",
+    "notes": "Starter template.",
+    "identify": {
+      "filename_patterns": ["ad.?group"],
+      "signature_headers": ["ad group", "re:^impr$", "re:^cost$"],
+      "exclude_headers": ["search keyword", "keyword", "search term"]
+    },
+    "columns": {
+      "date": ["Day", "Date"],
+      "account_id": ["Customer ID"],
+      "campaign_id": ["Campaign ID"],
+      "campaign_name": ["Campaign"],
+      "ad_group_id": ["Ad group ID"],
+      "ad_group_name": ["Ad group"],
+      "currency": ["Currency code"],
+      "impressions": ["Impr.", "Impressions"],
+      "clicks": ["Clicks"],
+      "spend": ["Cost"],
+      "attributed_orders": ["Conversions"],
+      "attributed_revenue": ["Conv. value", "Conversion value"]
+    },
+    "required_fields": ["ad_group_name", "spend"],
+    "key_fields": ["account_id", "campaign_id|campaign_name", "ad_group_id|ad_group_name"],
+    "constants": {"ad_platform": "google_ads"},
+    "date_mode": "range"
+  },
+  {
+    "key": "google_ads_keyword",
+    "name": "Google Ads – Search keyword report",
+    "source_platform": "google_ads",
+    "dataset": "ad_performance",
+    "granularity": "keyword",
+    "verification": "unverified",
+    "notes": "Starter template.",
+    "identify": {
+      "filename_patterns": ["keyword"],
+      "signature_headers": ["re:^(search )?keyword$", "re:^impr$"],
+      "exclude_headers": ["search term"]
+    },
+    "columns": {
+      "date": ["Day", "Date"],
+      "account_id": ["Customer ID"],
+      "campaign_id": ["Campaign ID"],
+      "campaign_name": ["Campaign"],
+      "ad_group_id": ["Ad group ID"],
+      "ad_group_name": ["Ad group"],
+      "keyword": ["Search keyword", "Keyword"],
+      "match_type": ["Search keyword match type", "Match type"],
+      "currency": ["Currency code"],
+      "impressions": ["Impr.", "Impressions"],
+      "clicks": ["Clicks"],
+      "spend": ["Cost"],
+      "attributed_orders": ["Conversions"],
+      "attributed_revenue": ["Conv. value", "Conversion value"]
+    },
+    "required_fields": ["keyword", "spend"],
+    "key_fields": ["account_id", "campaign_id|campaign_name", "ad_group_id|ad_group_name", "keyword", "match_type"],
+    "constants": {"ad_platform": "google_ads"},
+    "date_mode": "range"
+  },
+  {
+    "key": "google_ads_search_term",
+    "name": "Google Ads – Search terms report",
+    "source_platform": "google_ads",
+    "dataset": "ad_performance",
+    "granularity": "search_term",
+    "verification": "unverified",
+    "notes": "Starter template.",
+    "identify": {
+      "filename_patterns": ["search.?term"],
+      "signature_headers": ["search term", "re:^impr$"]
+    },
+    "columns": {
+      "date": ["Day", "Date"],
+      "account_id": ["Customer ID"],
+      "campaign_id": ["Campaign ID"],
+      "campaign_name": ["Campaign"],
+      "ad_group_id": ["Ad group ID"],
+      "ad_group_name": ["Ad group"],
+      "keyword": ["Keyword", "Search keyword"],
+      "match_type": ["Match type", "Search terms match type"],
+      "search_term": ["Search term"],
+      "currency": ["Currency code"],
+      "impressions": ["Impr.", "Impressions"],
+      "clicks": ["Clicks"],
+      "spend": ["Cost"],
+      "attributed_orders": ["Conversions"],
+      "attributed_revenue": ["Conv. value", "Conversion value"]
+    },
+    "required_fields": ["search_term", "spend"],
+    "key_fields": ["account_id", "campaign_id|campaign_name", "ad_group_id|ad_group_name", "keyword", "match_type", "search_term"],
+    "constants": {"ad_platform": "google_ads"},
+    "date_mode": "range"
+  }
+]

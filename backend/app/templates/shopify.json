@@ -1,0 +1,94 @@
+[
+  {
+    "key": "shopify_orders_export",
+    "name": "Shopify – Orders export (line items)",
+    "source_platform": "shopify",
+    "dataset": "sales_performance",
+    "granularity": "order_line",
+    "verification": "unverified",
+    "description": "Admin → Orders → Export (CSV). One row per line item; order-level values appear on the first line of each order.",
+    "notes": "Starter template based on the documented Shopify order export columns. Customer email is hashed (salted) and never stored. Check how your store records discounts (Lineitem discount vs Discount Amount) before marking verified.",
+    "identify": {
+      "filename_patterns": ["order"],
+      "signature_headers": ["lineitem quantity", "lineitem name", "financial status"]
+    },
+    "columns": {
+      "order_id": ["Name"],
+      "date": ["Created at", "Paid at"],
+      "order_status": ["Financial Status"],
+      "currency": ["Currency"],
+      "units_sold": ["Lineitem quantity"],
+      "unit_price": ["Lineitem price"],
+      "sku": ["Lineitem sku"],
+      "product_name_raw": ["Lineitem name"],
+      "discounts": ["Lineitem discount"],
+      "taxes": ["Taxes"],
+      "shipping_charged": ["Shipping"],
+      "refunds": ["Refunded Amount"],
+      "city": ["Shipping City", "Billing City"],
+      "state": ["Shipping Province Name", "Shipping Province", "Billing Province"],
+      "country": ["Shipping Country", "Billing Country"],
+      "customer_ref": ["Email"]
+    },
+    "required_fields": ["order_id", "units_sold"],
+    "key_fields": ["order_id", "order_line_id"],
+    "constants": {"platform": "shopify"},
+    "date_mode": "daily",
+    "options": {"derive_gross_from_unit_price": true, "product_ref_type": "shopify_sku", "key_includes_period": false}
+  },
+  {
+    "key": "shopify_sales_by_product",
+    "name": "Shopify – Sales by product (Analytics export)",
+    "source_platform": "shopify",
+    "dataset": "sales_performance",
+    "granularity": "product_daily",
+    "verification": "unverified",
+    "notes": "Starter template for an Analytics → Reports export. Include a Day column for daily data; otherwise the period is taken from the file name or set manually.",
+    "identify": {
+      "filename_patterns": ["product"],
+      "signature_headers": ["re:^product title", "net sales", "gross sales"],
+      "exclude_headers": ["lineitem quantity"]
+    },
+    "columns": {
+      "date": ["Day", "Date"],
+      "product_name_raw": ["Product title", "Product"],
+      "sku": ["Product variant SKU", "Variant SKU", "SKU"],
+      "product_ref": ["Product variant ID", "Variant ID"],
+      "units_sold": ["Net items sold", "Net quantity", "Quantity ordered", "Items sold"],
+      "orders": ["Orders"],
+      "gross_sales": ["Gross sales"],
+      "discounts": ["Discounts"],
+      "refunds": ["Returns"],
+      "net_sales": ["Net sales"],
+      "taxes": ["Taxes"]
+    },
+    "required_fields": ["product_name_raw", "net_sales"],
+    "key_fields": ["product_ref|sku|product_name_raw"],
+    "constants": {"platform": "shopify"},
+    "date_mode": "range",
+    "options": {"product_ref_type": "shopify_variant_id"}
+  },
+  {
+    "key": "shopify_sessions",
+    "name": "Shopify – Sessions over time (Analytics export)",
+    "source_platform": "shopify",
+    "dataset": "sales_performance",
+    "granularity": "traffic_daily",
+    "verification": "unverified",
+    "notes": "Traffic-only rows; never added to sales totals.",
+    "identify": {
+      "filename_patterns": ["session", "traffic"],
+      "signature_headers": ["sessions"],
+      "exclude_headers": ["net sales", "gross sales", "lineitem quantity", "re:ordered product sales"]
+    },
+    "columns": {
+      "date": ["Day", "Date"],
+      "sessions": ["Sessions", "Online store sessions", "Online store visitors"]
+    },
+    "required_fields": ["date", "sessions"],
+    "key_fields": [],
+    "constants": {"platform": "shopify"},
+    "date_mode": "daily",
+    "options": {}
+  }
+]
