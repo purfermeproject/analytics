@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import get_settings
@@ -85,15 +86,27 @@ def verify_supabase_token(token: str) -> dict:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"Invalid or expired session: {exc}") from exc
 
 
+def _find(db: Session, uid: uuid.UUID, email: str) -> AppUser | None:
+    return db.get(AppUser, uid) or db.scalar(select(AppUser).where(AppUser.email == email))
+
+
 def _upsert_user(db: Session, uid: uuid.UUID, email: str, name: str | None, default_role: str) -> AppUser:
-    user = db.get(AppUser, uid)
+    user = _find(db, uid, email)
     if user is None:
-        user = db.scalar(select(AppUser).where(AppUser.email == email))
-    if user is None:
-        user = AppUser(id=uid, email=email, full_name=name, role=default_role)
-        db.add(user)
-    user.last_seen_at = datetime.now(timezone.utc)
-    db.commit()
+        try:
+            user = AppUser(id=uid, email=email, full_name=name, role=default_role)
+            db.add(user)
+            db.commit()
+        except IntegrityError:  # concurrent first requests of the same user
+            db.rollback()
+            user = _find(db, uid, email)
+    now = datetime.now(timezone.utc)
+    seen = user.last_seen_at
+    if seen is not None and seen.tzinfo is None:
+        seen = seen.replace(tzinfo=timezone.utc)
+    if seen is None or now - seen > timedelta(minutes=5):  # throttle activity writes
+        user.last_seen_at = now
+        db.commit()
     return user
 
 
