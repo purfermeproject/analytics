@@ -25,10 +25,10 @@ export const NAV = [
   { href: "/", label: "Executive Overview", icon: Gauge, perm: "view_overview", filters: true },
   { href: "/upload", label: "Upload Reports", icon: CloudUpload, perm: "upload" },
   { href: "/sales", label: "Sales Analytics", icon: ShoppingCart, perm: "view_sales", filters: true },
-  { href: "/advertising", label: "Advertising Analytics", icon: Megaphone, perm: "view_advertising", filters: true },
+  { href: "/advertising", label: "Advertising Analytics", icon: Megaphone, perm: "view_advertising", filters: "ads" },
   { href: "/platforms", label: "Platform Analytics", icon: Layers, perm: "view_platforms", filters: true },
   { href: "/products", label: "Product Analytics", icon: Package, perm: "view_products", filters: true },
-  { href: "/campaigns", label: "Campaign Analytics", icon: Target, perm: "view_advertising", filters: true },
+  { href: "/campaigns", label: "Campaign Analytics", icon: Target, perm: "view_advertising", filters: "ads" },
   { href: "/profitability", label: "Profitability", icon: Wallet, perm: "view_profitability", filters: true },
   { href: "/inventory", label: "Inventory Analytics", icon: Boxes, perm: "view_inventory", filters: true },
   { href: "/growth", label: "Growth Analysis", icon: TrendingUp, perm: "view_growth", filters: true },
@@ -130,7 +130,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
           </header>
-          {page?.filters && <FilterBar />}
+          {page?.filters && <FilterBar mode={page.filters === "ads" ? "ads" : "sales"} />}
           <main className="flex-1 space-y-6 p-4 md:p-6">
             {error ? (
               <div className="rounded-lg border border-dashed p-8 text-center text-sm">

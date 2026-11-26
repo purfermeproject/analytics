@@ -26,12 +26,13 @@ export type FilterState = {
   start?: string;
   end?: string;
   channels: string[];
+  adPlatforms: string[];
   categories: string[];
   products: string[];
   compare: string;
 };
 
-const KEYS = ["period", "start", "end", "channels", "categories", "products", "compare"] as const;
+const KEYS = ["period", "start", "end", "channels", "ad_platforms", "categories", "products", "compare"] as const;
 
 export function useFilters() {
   const sp = useSearchParams();
@@ -42,6 +43,7 @@ export function useFilters() {
     start: sp.get("start") || undefined,
     end: sp.get("end") || undefined,
     channels: (sp.get("channels") || "").split(",").filter(Boolean),
+    adPlatforms: (sp.get("ad_platforms") || "").split(",").filter(Boolean),
     categories: (sp.get("categories") || "").split(",").filter(Boolean),
     products: (sp.get("products") || "").split(",").filter(Boolean),
     compare: sp.get("compare") || "previous_period",
@@ -50,6 +52,7 @@ export function useFilters() {
   const set = useCallback((patch: Partial<FilterState>) => {
     const next = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(patch)) {
+      if (k === "adPlatforms") { if (Array.isArray(v) && v.length) next.set("ad_platforms", v.join(",")); else next.delete("ad_platforms"); continue; }
       if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) next.delete(k);
       else next.set(k, Array.isArray(v) ? v.join(",") : String(v));
     }
@@ -62,6 +65,7 @@ export function useFilters() {
     q.set("period", state.period);
     if (state.period === "custom" && state.start && state.end) { q.set("start", state.start); q.set("end", state.end); }
     if (state.channels.length) q.set("channels", state.channels.join(","));
+    if (state.adPlatforms.length) q.set("ad_platforms", state.adPlatforms.join(","));
     if (state.categories.length) q.set("categories", state.categories.join(","));
     if (state.products.length) q.set("products", state.products.join(","));
     return q.toString();

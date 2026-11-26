@@ -6,7 +6,7 @@ import { useApi } from "@/lib/api";
 import { PERIODS, useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
-type Options = { channels: { key: string; label: string }[]; categories: string[]; products: { id: number; name: string }[] };
+type Options = { channels: { key: string; label: string }[]; ad_platforms: { key: string; label: string }[]; categories: string[]; products: { id: number; name: string }[] };
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -18,7 +18,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 }
 
 /** Global filters — one row above all charts, persisted in the URL. */
-export function FilterBar() {
+export function FilterBar({ mode = "sales" }: { mode?: "sales" | "ads" }) {
   const f = useFilters();
   const { data } = useApi<Options>("/api/analytics/filters");
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -41,7 +41,9 @@ export function FilterBar() {
       </Select>
       <div className="mx-1 hidden h-5 w-px bg-border md:block" />
       <div className="flex flex-wrap gap-1">
-        {data?.channels.map((c) => <Chip key={c.key} active={f.channels.includes(c.key)} onClick={() => f.set({ channels: toggle(f.channels, c.key) })}>{c.label}</Chip>)}
+        {mode === "ads"
+          ? data?.ad_platforms.map((c) => <Chip key={c.key} active={f.adPlatforms.includes(c.key)} onClick={() => f.set({ adPlatforms: toggle(f.adPlatforms, c.key) })}>{c.label}</Chip>)
+          : data?.channels.map((c) => <Chip key={c.key} active={f.channels.includes(c.key)} onClick={() => f.set({ channels: toggle(f.channels, c.key) })}>{c.label}</Chip>)}
       </div>
       {!!data?.categories.length && (
         <Select aria-label="Category" value={f.categories[0] ?? ""} onChange={(e) => f.set({ categories: e.target.value ? [e.target.value] : [] })} className="h-8 text-xs">
@@ -55,8 +57,8 @@ export function FilterBar() {
           {data.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
       )}
-      {(f.channels.length > 0 || f.categories.length > 0 || f.products.length > 0) && (
-        <button onClick={() => f.set({ channels: [], categories: [], products: [] })} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+      {(f.channels.length > 0 || f.adPlatforms.length > 0 || f.categories.length > 0 || f.products.length > 0) && (
+        <button onClick={() => f.set({ channels: [], adPlatforms: [], categories: [], products: [] })} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           <X className="size-3" /> Clear
         </button>
       )}
