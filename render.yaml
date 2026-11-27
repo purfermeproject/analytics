@@ -1,0 +1,38 @@
+# Render Blueprint — backend API (https://render.com → New → Blueprint → pick this repo)
+services:
+  - type: web
+    name: purferme-analytics-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTH_MODE
+        value: supabase
+      - key: AUTO_CREATE_TABLES
+        value: "false"
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_STORAGE_BUCKET
+        value: raw-reports
+      - key: SHEETS_AUTO_SYNC
+        value: "false"
+      # --- fill these in on Render (Environment tab); never commit them ---
+      - key: DATABASE_URL          # Supabase → Connect → Session pooler; prefix with postgresql+psycopg://
+        sync: false
+      - key: SUPABASE_URL          # https://<project-ref>.supabase.co
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ADMIN_EMAILS          # your email; becomes administrator on first sign-in
+        sync: false
+      - key: CORS_ORIGINS          # your Vercel URL, e.g. https://purferme-analytics.vercel.app
+        sync: false
+      - key: CUSTOMER_HASH_SALT    # any long random text
+        generateValue: true

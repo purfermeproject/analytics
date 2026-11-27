@@ -112,5 +112,6 @@ The tests cover ZIP safety, value parsing, report identification, platform proce
 - [Mapping engine and adding platforms](docs/MAPPING_ENGINE.md)
 - [KPI definitions and calculation rules](docs/KPI_DEFINITIONS.md)
 - [Google Sheets integration](docs/GOOGLE_SHEETS.md)
+- [**Hosting step by step (Supabase + Render + Vercel)**](docs/HOSTING.md)
 - [Deployment (Supabase, hosting, security, backups)](docs/DEPLOYMENT.md)
 - [Remaining integration requirements](docs/INTEGRATION_REQUIREMENTS.md)
