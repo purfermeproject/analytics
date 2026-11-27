@@ -143,6 +143,15 @@ async def update_ad_spend_tracker(tracker: UploadFile = File(...), db: Session =
     return _tracker_response(db, data)
 
 
+@router.get("/all-data")
+def all_data(db: Session = Depends(get_db), _: CurrentUser = Depends(require("export"))):
+    """Everything in one Excel file: recharges, wallet settings, ad/sales/settlement/inventory data, imports."""
+    from ..exports.backup import build_backup
+    stamp = date.today().isoformat()
+    return _send(build_backup(db), f"PurFerme_All_Data_{stamp}.xlsx",
+                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @router.get("/{report}")
 def export(report: str, format: str = "xlsx", f: Filters = Depends(filters_dep), db: Session = Depends(get_db),
            _: CurrentUser = Depends(require("export"))):

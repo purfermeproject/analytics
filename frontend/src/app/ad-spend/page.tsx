@@ -129,6 +129,7 @@ export default function AdSpendPage() {
         <div className="ml-auto flex flex-wrap gap-2">
           {can("manage_recharges") && <Button onClick={() => setRcEdit({ recharge_date: today(), ad_platform: "meta_ads", amount: "", payment_mode: "", reference: "", notes: "" })}><Plus /> Add recharge</Button>}
           <Button variant="outline" onClick={() => download("/api/exports/ad-spend-tracker", "PurFerme_Ad_Spend_Tracker.xlsx").catch((e) => toast.error(e.message))}><Download /> Excel</Button>
+          <Button variant="outline" title="Every recharge, wallet setting and imported report row in one Excel file" onClick={() => download("/api/exports/all-data", `PurFerme_All_Data_${today()}.xlsx`).catch((e) => toast.error(e.message))}><Download /> All data (backup)</Button>
         </div>
       </div>
 

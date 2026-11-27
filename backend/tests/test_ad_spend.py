@@ -56,3 +56,18 @@ def test_reprocess_fills_values_from_improved_rules(client, db):
     after = meta()
     assert after["totals"]["orders"] == 10 and after["totals"]["revenue"] == 2500 and after["totals"]["roas"] == 2.5
     assert client.post(f"/api/imports/{imp_id}/rollback").status_code == 200  # rollback still works after re-processing
+
+
+def test_all_data_backup_excel(client):
+    import io
+    from openpyxl import load_workbook
+    r = client.post("/api/recharges", json={"recharge_date": "2026-08-05", "ad_platform": "instamart_ads", "amount": 40000})
+    assert r.status_code == 200
+    client.put("/api/ad-wallets/instamart_ads", json={"opening_balance": 500, "gst_rate": 0.18})
+    r = client.get("/api/exports/all-data")
+    assert r.status_code == 200
+    wb = load_workbook(io.BytesIO(r.content))
+    assert {"About", "Recharges", "Ad data", "Wallet settings", "Import history"} <= set(wb.sheetnames)
+    rc = list(wb["Recharges"].values)
+    assert any(40000 in row for row in rc[1:])
+    assert "instamart_ads" in [row[0] for row in wb["Wallet settings"].values]
