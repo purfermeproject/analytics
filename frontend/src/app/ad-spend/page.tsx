@@ -14,9 +14,47 @@ import { del, download, post, put, useApi } from "@/lib/api";
 import { ENTITY_COLOR, SERIES, cn, fmt, fmtDate } from "@/lib/utils";
 
 const monthLabel = (m: string) => new Date(`${m}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
-const ym = (m?: string) => (m ? m.slice(0, 7) : "");
 const today = () => new Date().toISOString().slice(0, 10);
 const whole = (v: number | null | undefined) => (v == null ? null : Math.round(v));
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pad = (n: number) => String(n).padStart(2, "0");
+const ymOf = (y: number, m: number) => { const d = new Date(y, m - 1, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const PRESETS = [
+  { key: "this_month", label: "This month" }, { key: "last_month", label: "Last month" },
+  { key: "last_3", label: "Last 3 months" }, { key: "last_6", label: "Last 6 months" }, { key: "last_12", label: "Last 12 months" },
+  { key: "this_fy", label: "This financial year (Apr–Mar)" }, { key: "last_fy", label: "Last financial year" },
+  { key: "this_year", label: "This calendar year" }, { key: "all", label: "All data" }, { key: "custom", label: "Choose months…" },
+];
+function presetRange(key: string, dataFrom?: string): [string, string] {
+  const now = new Date(); const y = now.getFullYear(), m = now.getMonth() + 1;
+  const fyStart = m >= 4 ? y : y - 1;
+  switch (key) {
+    case "this_month": return [ymOf(y, m), ymOf(y, m)];
+    case "last_month": return [ymOf(y, m - 1), ymOf(y, m - 1)];
+    case "last_3": return [ymOf(y, m - 2), ymOf(y, m)];
+    case "last_12": return [ymOf(y, m - 11), ymOf(y, m)];
+    case "this_fy": return [ymOf(fyStart, 4), ymOf(fyStart + 1, 3)];
+    case "last_fy": return [ymOf(fyStart - 1, 4), ymOf(fyStart, 3)];
+    case "this_year": return [ymOf(y, 1), ymOf(y, 12)];
+    case "all": return [dataFrom ? dataFrom.slice(0, 7) : ymOf(y, m - 11), ymOf(y, m)];
+    default: return [ymOf(y, m - 5), ymOf(y, m)];
+  }
+}
+function MonthPicker({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [y, m] = value.split("-").map(Number);
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: thisYear - 2022 + 2 }, (_, i) => 2022 + i);
+  return (
+    <div><Label>{label}</Label>
+      <div className="flex gap-1">
+        <Select aria-label={`${label} month`} value={m} onChange={(e) => onChange(ymOf(y, Number(e.target.value)))}>
+          {MONTHS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</Select>
+        <Select aria-label={`${label} year`} value={y} onChange={(e) => onChange(ymOf(Number(e.target.value), m))}>
+          {years.map((yy) => <option key={yy} value={yy}>{yy}</option>)}</Select>
+      </div>
+    </div>
+  );
+}
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "bad" | "good" }) {
   return (
@@ -30,15 +68,30 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 
 export default function AdSpendPage() {
   const can = useCan();
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const q = from && to ? `?from_month=${from}&to_month=${to}` : "";
-  const { data, error, mutate } = useApi<any>(`/api/ad-spend${q}`);
+  const [preset, setPreset] = useState("last_6");
+  const [custom, setCustom] = useState<[string, string]>(() => presetRange("last_6"));
+  const [dataFrom, setDataFrom] = useState<string | undefined>();
+  const [from, to] = preset === "custom" ? (custom[0] <= custom[1] ? custom : [custom[1], custom[0]]) : presetRange(preset, dataFrom);
+  const { data, error, mutate } = useApi<any>(`/api/ad-spend?from_month=${from}&to_month=${to}`);
   const { data: rech, mutate: mutateR } = useApi<any>("/api/recharges");
   const [tab, setTab] = useState("all");
   const [rcEdit, setRcEdit] = useState<any | null>(null);
   const [wEdit, setWEdit] = useState<any | null>(null);
-  useEffect(() => { if (data && !from) { setFrom(ym(data.from)); setTo(ym(data.to)); } }, [data, from]);
+  useEffect(() => { try { const p = localStorage.getItem("pf.adspend.preset"); if (p) setPreset(p); } catch { /* ignore */ } }, []);
+  useEffect(() => { if (data?.data_from) setDataFrom(data.data_from); }, [data?.data_from]);
+  const choosePreset = (p: string) => { if (p === "custom") setCustom([from, to]); setPreset(p); try { localStorage.setItem("pf.adspend.preset", p); } catch { /* ignore */ } };
+  const [fixing, setFixing] = useState(false);
+  const needsReprocess = (data?.platforms ?? []).filter((p: any) => p.has_data && p.totals.spend && p.totals.orders == null && p.totals.revenue == null);
+  const runReprocess = async () => {
+    setFixing(true);
+    try {
+      const r: any = await post("/api/imports/reprocess", {});
+      const bad = r.results.filter((x: any) => x.status === "error");
+      if (bad.length) toast.error(`${bad.length} report(s) could not be re-processed: ${bad[0].error}`);
+      else toast.success(`${r.results.length} report(s) re-processed`);
+      refresh();
+    } catch (e: any) { toast.error(e.message); } finally { setFixing(false); }
+  };
 
   const platforms = data?.platforms ?? [];
   const chartData = useMemo(() => (data?.months ?? []).map((m: any) => ({ ...m, label: monthLabel(m.month) })), [data]);
@@ -64,14 +117,29 @@ export default function AdSpendPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end gap-3">
-        <div><Label>From</Label><Input type="month" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" /></div>
-        <div><Label>To</Label><Input type="month" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" /></div>
+        <div><Label>Period</Label>
+          <Select aria-label="Period" value={preset} onChange={(e) => choosePreset(e.target.value)} className="w-60">
+            {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</Select></div>
+        {preset === "custom" ? (
+          <>
+            <MonthPicker label="From" value={custom[0]} onChange={(v) => setCustom([v, custom[1]])} />
+            <MonthPicker label="To" value={custom[1]} onChange={(v) => setCustom([custom[0], v])} />
+          </>
+        ) : <p className="pb-2 text-sm text-muted-foreground">{monthLabel(`${from}-01`)} – {monthLabel(`${to}-01`)}</p>}
         <div className="ml-auto flex flex-wrap gap-2">
           {can("manage_recharges") && <Button onClick={() => setRcEdit({ recharge_date: today(), ad_platform: "meta_ads", amount: "", payment_mode: "", reference: "", notes: "" })}><Plus /> Add recharge</Button>}
           <Button variant="outline" onClick={() => download("/api/exports/ad-spend-tracker", "PurFerme_Ad_Spend_Tracker.xlsx").catch((e) => toast.error(e.message))}><Download /> Excel</Button>
         </div>
       </div>
 
+      {needsReprocess.length > 0 && (
+        <Notice tone="warning">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>{needsReprocess.map((p: any) => p.label).join(", ")}: spend is loaded but orders/revenue are missing, so ROAS can’t be shown. These reports were imported before the latest reading rules — re-process them to fill in the values.</span>
+            {can("commit_import") && <Button size="sm" disabled={fixing} onClick={runReprocess}>{fixing ? "Re-processing…" : "Re-process now"}</Button>}
+          </div>
+        </Notice>
+      )}
       {t && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Stat label="Ad spend (excl. GST)" value={fmt(t.spend, "inr")} sub={`${monthLabel(data.from)} – ${monthLabel(data.to)}`} />
