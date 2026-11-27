@@ -40,3 +40,22 @@ def test_reprocess_moves_rows_imported_with_old_template_to_correct_month(client
     assert client.post(f"/api/imports/{imp['id']}/rollback").status_code == 200
     db.expire_all()
     assert db.query(AdPerformance).count() == 0
+
+
+def test_reprocess_cleans_misdated_rows_shared_by_several_monthly_files(client, db):
+    """Old template put each campaign on its start date, so the same campaign in the July and
+    October files collided on one wrong key. Re-processing must leave exactly July + October."""
+    from app.models import ReportTemplate
+    t = db.query(ReportTemplate).filter_by(key="flipkart_ads_campaign").one()
+    good = dict(t.definition)
+    t.definition = {**good, "columns": {**good["columns"], "period_start": {"aliases": ["re:start date"]}, "period_end": {"aliases": ["re:end date"]}}}
+    db.commit()
+    jul = DATA.replace(b"2026-10-01 00:00:00", b"2026-07-01 00:00:00").replace(b"2026-10-31 23:59:59", b"2026-07-31 23:59:59") \
+              .replace(b"1000.00,50000", b"700.00,50000")
+    upload(client, "Flipkart_Sales_July_2026.csv", jul, auto_commit=True)
+    upload(client, "Flipkart_Sales_Oct_2026.csv", DATA, auto_commit=True)
+    t.definition = good
+    db.commit()
+    assert all(r["status"] == "committed" for r in client.post("/api/imports/reprocess", json={}).json()["results"])
+    fk = next(x for x in client.get("/api/ad-spend?from_month=2026-06&to_month=2026-10").json()["platforms"] if x["key"] == "flipkart_ads")
+    assert {r["month"][:7]: r["spend"] for r in fk["rows"] if r["spend"]} == {"2026-07": 1200, "2026-10": 1500}

@@ -428,7 +428,8 @@ def commit_import(db: Session, imp: ImportRecord, *, force_duplicate: bool = Fal
             # re-processing: rows this import created earlier that the file no longer produces
             # (e.g. a mapping fix moved them to the correct month) are removed, with audit
             new_keys = {r["record_key"] for r in rows}
-            for obj in db.scalars(select(model).where(model.import_id == imp.id, model.last_import_id == imp.id)):
+            # any row whose current values came from this import (even if another import created it)
+            for obj in db.scalars(select(model).where(model.last_import_id == imp.id)):
                 if obj.record_key not in new_keys:
                     db.add(RecordChange(import_id=imp.id, table_name=model.__tablename__, record_key=obj.record_key,
                                         action="delete", previous=_row_snapshot(obj, cols)))
