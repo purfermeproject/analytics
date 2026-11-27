@@ -92,7 +92,7 @@ export default function UploadPage() {
             {it.state !== "done" && it.state !== "error" && <Progress value={it.progress} />}
             {it.error && <Notice tone="danger">{it.error}</Notice>}
             {it.result?.error && <Notice tone="danger">Upload rejected: {it.result.error}</Notice>}
-            {it.result?.imports?.length > 0 && <ImportTable compact rows={it.result.imports} />}
+            {it.result?.imports?.length > 0 && <ImportTable compact rows={it.result.imports} onChanged={(imp) => setItems((prev) => prev.map((x, j) => j !== i ? x : { ...x, result: { ...x.result, imports: x.result.imports.map((m: any) => (m.id === imp.id ? imp : m)) } }))} />}
             {it.result?.ignored?.length > 0 && (
               <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{it.result.ignored.length} file(s) not processed</summary>
                 <ul className="mt-1 list-disc pl-5">{it.result.ignored.map((g: any, k: number) => <li key={k}>{g.path} — {g.reason}</li>)}</ul></details>

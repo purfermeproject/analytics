@@ -53,7 +53,7 @@ export default function ImportsPage() {
           <Button size="sm" disabled={busy} onClick={importAll}>Import all ready reports</Button>
         </div></Notice>
       )}
-      <ImportTable loading={isLoading} rows={data?.items} />
+      <ImportTable loading={isLoading} rows={data?.items} onChanged={() => mutate()} />
     </div>
   );
 }

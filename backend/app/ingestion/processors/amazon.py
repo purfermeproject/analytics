@@ -14,6 +14,8 @@ class AmazonAdsProcessor(BaseProcessor):
     path_keywords = ["amazon", "sponsored", "amzn"]
 
     def transform(self, records, raw_rows, ctx: ParseContext):
+        if ctx.template.key == "amazon_ads_campaign_manager_export":
+            records = self._campaign_manager(records, raw_rows, ctx)
         # Attribution window is encoded in column names, e.g. "7 Day Total Sales"
         header = ctx.headers.get("attributed_revenue") or ctx.headers.get("attributed_orders") or ""
         m = _WINDOW.search(header)
@@ -66,6 +68,37 @@ def _settlement_transform(records, raw_rows, ctx: ParseContext):
         rec["transaction_type"] = f"{ttype}:{desc}".strip(":")
         out.append(rec)
     return out
+
+
+def _ctr(v):
+    from ..normalize import ParseError, parse_number
+    try:
+        return parse_number(v)
+    except ParseError:
+        return None
+
+
+def _campaign_manager(self, records, raw_rows, ctx: ParseContext):
+    """Campaign Manager export: skip campaigns with no activity; the export shows
+    Impressions = 0, so estimate impressions from Clicks / CTR (CTR is a fraction)."""
+    out, estimated = [], 0
+    for rec, raw in zip(records, raw_rows):
+        if not (rec.get("spend") or 0) and not (rec.get("clicks") or 0) and not (rec.get("attributed_orders") or 0):
+            ctx.error(rec["_row"], "No activity in this period (no spend, no clicks)", severity="skipped")
+            continue
+        ctr = _ctr(raw.get("ctr"))
+        if not rec.get("impressions") and rec.get("clicks") and ctr and ctr > 0:
+            rec["impressions"] = round(rec["clicks"] / ctr)
+            estimated += 1
+        elif not rec.get("impressions"):
+            rec["impressions"] = None  # unknown, not zero
+        out.append(rec)
+    if estimated:
+        ctx.error(None, f"Impressions are 0 in this export; estimated for {estimated} campaigns from clicks ÷ CTR (approximate)", severity="warning")
+    return out
+
+
+AmazonAdsProcessor._campaign_manager = _campaign_manager  # type: ignore[attr-defined]
 
 
 class AmazonSellerProcessor(BaseProcessor):
