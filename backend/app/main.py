@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
 
 from . import models  # noqa: F401 - register tables
@@ -17,6 +19,21 @@ from .models import PerformanceTarget
 from .platforms import AD_PLATFORMS
 
 log = logging.getLogger("purferme")
+
+
+_booted = False
+_boot_lock = threading.Lock()
+
+
+def ensure_bootstrapped() -> None:
+    """Run bootstrap once per process (serverless platforms may skip ASGI lifespan events)."""
+    global _booted
+    if _booted:
+        return
+    with _boot_lock:
+        if not _booted:
+            bootstrap()
+            _booted = True
 
 
 def bootstrap() -> None:
@@ -53,7 +70,9 @@ def bootstrap() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _booted
     bootstrap()
+    _booted = True
     yield
 
 
@@ -63,6 +82,12 @@ def create_app() -> FastAPI:
                   docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.add_middleware(CORSMiddleware, allow_origins=s.cors_origin_list, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"], expose_headers=["Content-Disposition"])
+    @app.middleware("http")
+    async def _boot(request, call_next):
+        if not _booted:
+            await run_in_threadpool(ensure_bootstrapped)
+        return await call_next(request)
+
     for r in (login, analytics, ad_spend, imports, products, templates, settings, exports):
         app.include_router(r.router)
 

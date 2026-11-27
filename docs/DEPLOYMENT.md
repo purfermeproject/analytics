@@ -8,7 +8,7 @@ See the README quick start. The defaults are SQLite, `AUTH_MODE=dev` (no login, 
 
 ### 1. Supabase project
 1. Create a project (Mumbai `ap-south-1` region recommended).
-2. **Database:** run `supabase/migrations/0001_schema.sql`, then `0002_rls_and_storage.sql`, either in the SQL editor or with `supabase db push`. Migration `0002` creates the private `raw-reports` storage bucket.
+2. **Database:** run `backend/migrations/0001_schema.sql`, then `0002_rls_and_storage.sql`, either in the SQL editor or with `supabase db push`. Migration `0002` creates the private `raw-reports` storage bucket.
 3. **Auth:** enable Email (password and/or magic link). Under URL configuration, add your frontend URL. Turn off open sign-ups if only invited staff should have access, and invite users from the Supabase dashboard.
 4. Collect these values:
    - project URL

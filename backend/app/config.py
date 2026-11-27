@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{BACKEND_DIR / 'data' / 'purferme.db'}"
     # Create tables from the ORM metadata on startup (dev/SQLite only; use migrations on Postgres).
     auto_create_tables: bool = True
-    # Apply SQL migrations from supabase/migrations on startup (plain PostgreSQL hosting)
+    # Apply SQL migrations from backend/migrations on startup (plain PostgreSQL hosting)
     run_migrations: bool = False
 
     # Authentication: "local" = built-in email/password login (plain PostgreSQL hosting);

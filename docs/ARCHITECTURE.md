@@ -90,8 +90,8 @@ Supporting tables: `platform_accounts`, `campaign_channel_rules`, `performance_t
 
 ## 3. Database schema & migrations
 
-- `supabase/migrations/0001_schema.sql` is **generated** from `backend/app/models.py` by `python backend/scripts/generate_schema_sql.py`. A test fails if the two drift apart.
-- `supabase/migrations/0002_rls_and_storage.sql` enables RLS on every table and adds read policies that mirror the backend permission matrix (with no write policies for `anon` or `authenticated`). It also adds the `app_role()` helper, an `auth.uid()` stub for plain PostgreSQL and the private `raw-reports` bucket.
+- `backend/migrations/0001_schema.sql` is **generated** from `backend/app/models.py` by `python backend/scripts/generate_schema_sql.py`. A test fails if the two drift apart.
+- `backend/migrations/0002_rls_and_storage.sql` enables RLS on every table and adds read policies that mirror the backend permission matrix (with no write policies for `anon` or `authenticated`). It also adds the `app_role()` helper, an `auth.uid()` stub for plain PostgreSQL and the private `raw-reports` bucket.
 - For local SQLite development, set `AUTO_CREATE_TABLES=true` and the tables are created from the ORM.
 
 ## 4. Backend API (FastAPI)

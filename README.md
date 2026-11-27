@@ -91,7 +91,7 @@ frontend/src/
   app/                     one route per sidebar section (+ /imports/[id], /platforms/[key], /login)
   components/              shell (sidebar, RBAC), filter bar, charts, data table, UI primitives
   lib/                     API client, filters (URL state), Supabase auth, formatting
-supabase/migrations/       0001_schema.sql (generated) · 0002_rls_and_storage.sql
+backend/migrations/       0001_schema.sql (generated) · 0002_rls_and_storage.sql
 sample_data/               SYNTHETIC SAMPLE_*.zip files (not original platform reports)
 docs/                      architecture, ERD, mapping engine, KPIs, Sheets, deployment, integration requirements
 ```
@@ -112,6 +112,6 @@ The tests cover ZIP safety, value parsing, report identification, platform proce
 - [Mapping engine and adding platforms](docs/MAPPING_ENGINE.md)
 - [KPI definitions and calculation rules](docs/KPI_DEFINITIONS.md)
 - [Google Sheets integration](docs/GOOGLE_SHEETS.md)
-- [**Hosting step by step (PostgreSQL + Render + Vercel, or one server with Docker)**](docs/HOSTING.md)
+- [**Hosting step by step (all on Vercel, Render + Vercel, or one server with Docker)**](docs/HOSTING.md)
 - [Deployment (Supabase, hosting, security, backups)](docs/DEPLOYMENT.md)
 - [Remaining integration requirements](docs/INTEGRATION_REQUIREMENTS.md)

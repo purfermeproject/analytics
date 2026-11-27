@@ -66,6 +66,7 @@ export async function uploadWithProgress(path: string, form: FormData, onProgres
       let body: any = null;
       try { body = JSON.parse(xhr.responseText); } catch { body = xhr.responseText; }
       if (xhr.status >= 200 && xhr.status < 300) resolve(body);
+      else if (xhr.status === 413) reject(new ApiError(413, "File too large for the server (max about 4 MB per upload). Upload the reports one by one, or split the ZIP.", body));
       else reject(new ApiError(xhr.status, messageOf(body, `Upload failed (${xhr.status})`), body));
     };
     xhr.onerror = () => reject(new ApiError(0, "Network error — is the API running?"));

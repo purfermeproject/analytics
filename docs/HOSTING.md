@@ -4,7 +4,7 @@ The app needs three things: a **PostgreSQL database**, the **backend** (Python A
 Login is built in (email + password) and original report files are stored inside PostgreSQL,
 so nothing else is required.
 
-Pick **Option A** (managed, mostly clicks) or **Option B** (one server with Docker).
+Pick **Option A** (managed, mostly clicks), **Option B** (one server with Docker) or **Option C** (everything on Vercel).
 
 ---
 
@@ -53,6 +53,50 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 This runs PostgreSQL, the backend and the website on the same machine (data stays in the `pgdata` volume).
 Put a domain + HTTPS in front with e.g. Caddy or Nginx (see the comment in `docker-compose.prod.yml`).
+
+---
+
+## Option C — everything on Vercel (website + backend + Neon PostgreSQL)
+
+Two Vercel projects from the same repository: one for the backend (Python function), one for the website.
+
+**Limits to know:** each upload can be at most ~4.5 MB (upload reports one by one or split big ZIPs);
+each request can run up to 60 s. Vercel's free Hobby plan is for non-commercial use — a business tool officially needs Pro.
+
+### 1. Backend project
+1. vercel.com → **Add New → Project** → import `analytics`, branch `claude/purferme-analytics-app-mihn52` (or `main`).
+2. **Root Directory: `backend`**. Framework preset: *Other*. Leave build settings empty (`vercel.json` handles it).
+3. Before deploying, open the project's **Storage** tab → **Create Database → Neon (Postgres)** → region Singapore → connect it.
+   This adds `DATABASE_URL` automatically.
+4. **Settings → Environment Variables** (Production):
+
+   | Name | Value |
+   |---|---|
+   | `AUTH_MODE` | `local` |
+   | `STORAGE_BACKEND` | `database` |
+   | `RUN_MIGRATIONS` | `true` |
+   | `AUTO_CREATE_TABLES` | `false` |
+   | `ENVIRONMENT` | `production` |
+   | `SHEETS_AUTO_SYNC` | `false` |
+   | `MAX_UPLOAD_BYTES` | `4000000` |
+   | `APP_SECRET_KEY` | a long random value (e.g. from `python -c "import secrets;print(secrets.token_urlsafe(48))"`) |
+   | `ADMIN_EMAIL` | your email (first login) |
+   | `ADMIN_PASSWORD` | a first password (10+ chars, upper + lower case + a digit) |
+   | `CORS_ORIGINS` | `https://example.com` for now — updated in step 3 |
+
+5. Deploy (or **Redeploy** after adding variables). Check `https://<backend>.vercel.app/api/health`
+   → `{"status":"ok","auth_mode":"local","storage":"database"}`. The first request creates the tables.
+
+### 2. Website project
+1. **Add New → Project** → import `analytics` again (same branch). **Root Directory: `frontend`** (Next.js is detected).
+2. Environment variables: `NEXT_PUBLIC_API_URL` = `https://<backend>.vercel.app`, `NEXT_PUBLIC_AUTH_MODE` = `local`.
+3. Deploy and copy the site URL.
+
+### 3. Connect
+Backend project → **Settings → Environment Variables** → `CORS_ORIGINS` = the website URL → **Redeploy**.
+Open the website → sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` → **Settings → My password** to change it.
+
+Never put `DATABASE_URL`, `APP_SECRET_KEY` or `ADMIN_PASSWORD` in the website project.
 
 ---
 

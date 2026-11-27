@@ -1,4 +1,4 @@
-"""Generate supabase/migrations/0001_schema.sql from the SQLAlchemy models.
+"""Generate backend/migrations/0001_schema.sql from the SQLAlchemy models.
 
 Run after changing app/models.py:  python scripts/generate_schema_sql.py
 tests/test_schema_sql.py fails if the committed migration is out of date.
@@ -17,7 +17,7 @@ from sqlalchemy.schema import CreateIndex, CreateTable  # noqa: E402
 from app import models  # noqa: E402,F401
 from app.db import Base  # noqa: E402
 
-TARGET = ROOT / "supabase" / "migrations" / "0001_schema.sql"
+TARGET = ROOT / "backend" / "migrations" / "0001_schema.sql"
 HEADER = """-- Pur' Ferme Analytics — core schema (PostgreSQL / Supabase)
 -- GENERATED from backend/app/models.py by backend/scripts/generate_schema_sql.py. Do not edit by hand.
 """

@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY scripts ./scripts
+COPY migrations ./migrations
 
 RUN useradd --create-home --uid 1000 appuser && mkdir -p /app/data /app/storage && chown -R appuser /app
 USER appuser

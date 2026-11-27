@@ -20,7 +20,7 @@ def test_migrations_apply_cleanly_on_postgres():
     with eng.begin() as conn:
         conn.execute(text("DROP SCHEMA IF EXISTS migration_check CASCADE; CREATE SCHEMA migration_check"))
     try:
-        for f in sorted((ROOT / "supabase" / "migrations").glob("*.sql")):
+        for f in sorted((ROOT / "backend" / "migrations").glob("*.sql")):
             sql = f.read_text().replace("SET search_path = public", "SET search_path = migration_check")
             raw = eng.raw_connection()
             try:

@@ -1,0 +1,7 @@
+tests
+data
+storage
+.pytest_cache
+__pycache__
+*.pyc
+.env

@@ -1,7 +1,7 @@
 """ORM models — the central relational schema.
 
 PostgreSQL (Supabase) is the source of truth. The SQL migration in
-``supabase/migrations/0001_schema.sql`` is generated from this metadata by
+``backend/migrations/0001_schema.sql`` is generated from this metadata by
 ``scripts/generate_schema_sql.py`` and checked by a test so they never drift.
 
 Design notes

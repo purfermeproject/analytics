@@ -1,4 +1,4 @@
-"""Apply SQL migrations (supabase/migrations/*.sql) to a plain PostgreSQL database.
+"""Apply SQL migrations (backend/migrations/*.sql) to a plain PostgreSQL database.
 
 Applied files are recorded in schema_migrations. Files that start with the line
 '-- supabase-only' (row-level security for the Supabase Data API) are skipped on
@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 log = logging.getLogger("purferme.migrate")
-DEFAULT_DIR = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
+DEFAULT_DIR = Path(__file__).resolve().parents[1] / "migrations"
 
 
 def is_supabase(conn) -> bool:
