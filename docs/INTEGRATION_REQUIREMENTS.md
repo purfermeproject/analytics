@@ -8,10 +8,10 @@ For each report, please provide an original download, unmodified (a short date r
 
 | Platform | Reports to supply | Current template status |
 |---|---|---|
-| Amazon Ads | Sponsored Products campaign, advertised product, targeting, search term (daily). Also Sponsored Brands / Display if used. | Starter templates from documented headers (both legacy "7 Day Total Sales" and newer "Sales/Purchases" names). **Unverified.** SB/SD not yet templated. |
+| Amazon Ads | **Campaign Manager export validated** (SP/SB/SD in one file; month from file name or chosen after upload; impressions estimated from clicks ÷ CTR). Also: Sponsored Products campaign, advertised product, targeting, search term reports. | Starter templates from documented headers (both legacy "7 Day Total Sales" and newer "Sales/Purchases" names). **Unverified.** SB/SD not yet templated. |
 | Amazon Seller Central | Business Report (by child ASIN, and by date), Manage FBA Inventory, Settlement flat file V2, Returns report | Starter templates. Settlement amount classification (principal, commission, FBA fees, ...) **must be confirmed**. Returns not yet templated. |
 | Flipkart Seller Hub | Sales report, Returns report, Settlement / payments report, Inventory listing | **Generic templates.** Column names are not known reliably, so they only match when "Flipkart" is in the path. Returns are detected from "Event Type" text. |
-| Flipkart Ads | Campaign report (and product/keyword if available) | Generic. Unverified. |
+| Flipkart Ads | Flipkart Ads → Reports → campaign report, monthly | **Validated** against an original Oct 2026 report: period from the Start/End Time lines; Views = impressions; orders = Total converted units; revenue = Total Revenue (Rs.). File name must contain 'Flipkart'. |
 | Shopify | Orders export (CSV), Sales by product, Sessions over time | Orders export uses the documented column set, with order-level values on the first line. Confirm how discounts appear (Lineitem discount vs Discount Amount) for your store. |
 | Meta Ads | Ads Manager exports at campaign / ad set / ad level (Day breakdown optional) | **Campaign template validated** against original monthly exports (Jul–Nov 2026): purchases from Results when the indicator is a pixel purchase, purchase value = Purchase ROAS × spend. Ad set / ad templates still unverified. |
 | Google Ads | Campaign / ad group / keyword / search term reports (UI download with the Day segment) | Starter templates. Title lines and "Total:" rows are handled. |

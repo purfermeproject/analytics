@@ -395,7 +395,8 @@ def build_preview(db: Session, imp: ImportRecord, sheet: RawSheet | None = None,
 
 
 # --------------------------------------------------------------------------- commit
-def commit_import(db: Session, imp: ImportRecord, *, force_duplicate: bool = False, replace_overlapping: bool = False) -> ImportRecord:
+def commit_import(db: Session, imp: ImportRecord, *, force_duplicate: bool = False, replace_overlapping: bool = False,
+                  prune_own_rows: bool = False) -> ImportRecord:
     if imp.status not in COMMITTABLE_STATUSES:
         raise PipelineError(f"Import cannot be committed from status '{imp.status}'")
     if imp.status == "duplicate_file" and not force_duplicate:
@@ -423,6 +424,16 @@ def commit_import(db: Session, imp: ImportRecord, *, force_duplicate: bool = Fal
                                 action="delete", previous=_row_snapshot(obj, cols)))
             db.delete(obj)
         db.flush()
+        if prune_own_rows:
+            # re-processing: rows this import created earlier that the file no longer produces
+            # (e.g. a mapping fix moved them to the correct month) are removed, with audit
+            new_keys = {r["record_key"] for r in rows}
+            for obj in db.scalars(select(model).where(model.import_id == imp.id, model.last_import_id == imp.id)):
+                if obj.record_key not in new_keys:
+                    db.add(RecordChange(import_id=imp.id, table_name=model.__tablename__, record_key=obj.record_key,
+                                        action="delete", previous=_row_snapshot(obj, cols)))
+                    db.delete(obj)
+            db.flush()
         existing = _existing(db, model, [r["record_key"] for r in rows])
         for r in rows:
             r.pop("_row", None)
@@ -502,7 +513,7 @@ def reprocess_import(db: Session, imp: ImportRecord) -> ImportRecord:
     prev_status = imp.status
     imp.status = "duplicate_file"
     try:
-        return commit_import(db, imp, force_duplicate=True)
+        return commit_import(db, imp, force_duplicate=True, replace_overlapping=True, prune_own_rows=True)
     except PipelineError:
         imp = db.get(ImportRecord, imp.id)
         if imp.status == "duplicate_file":
@@ -528,18 +539,30 @@ def rollback_import(db: Session, imp: ImportRecord) -> dict:
     for ch in changes:
         by_table.setdefault(ch.table_name, []).append(ch)
     models = {m.__tablename__: m for m in FACT_MODELS.values()}
-    conflicts = []
-    current: dict[tuple[str, str], object] = {}
+    # Replay the changes newest-first against a simulated state so that an import that was
+    # re-processed (insert → delete → insert of the same key) rolls back cleanly, while any
+    # record changed by a LATER import is reported as a conflict.
+    state: dict[tuple[str, str], tuple[bool, object]] = {}  # key -> (exists, last_import_id)
     for table, chs in by_table.items():
-        model = models[table]
-        found = _existing(db, model, list({c.record_key for c in chs}))
+        found = _existing(db, models[table], list({c.record_key for c in chs}))
         for c in chs:
             obj = found.get(c.record_key)
-            current[(table, c.record_key)] = obj
-            if c.action in ("insert", "update") and (obj is None or obj.last_import_id != imp.id):
+            state[(table, c.record_key)] = (obj is not None, obj.last_import_id if obj is not None else None)
+    conflicts = []
+    for c in changes:
+        k = (c.table_name, c.record_key)
+        exists, last = state[k]
+        prev_last = (c.previous or {}).get("last_import_id")
+        if c.action in ("insert", "update"):
+            if not exists or str(last) != str(imp.id):
                 conflicts.append(c.record_key)
-            if c.action == "delete" and obj is not None:
+                continue
+            state[k] = (c.action == "update", prev_last if c.action == "update" else None)
+        elif c.action == "delete":
+            if exists:
                 conflicts.append(c.record_key)
+                continue
+            state[k] = (True, prev_last)
     if conflicts:
         later = db.scalars(select(ImportRecord.file_name).join(RecordChange, RecordChange.import_id == ImportRecord.id).where(
             RecordChange.record_key.in_(conflicts[:500]), ImportRecord.id != imp.id,
@@ -551,7 +574,7 @@ def rollback_import(db: Session, imp: ImportRecord) -> dict:
     try:
         for c in changes:
             model = models[c.table_name]
-            obj = current.get((c.table_name, c.record_key))
+            obj = db.scalar(select(model).where(model.record_key == c.record_key))
             if c.action == "insert":
                 db.delete(obj)
                 deleted += 1
