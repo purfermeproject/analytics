@@ -28,9 +28,22 @@ export default function ImportsPage() {
       mutate();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
+  const reprocess = async () => {
+    if (!confirm("Re-read all imported reports with the latest rules? Existing values are updated; nothing is duplicated.")) return;
+    setBusy(true);
+    try {
+      const r: any = await post("/api/imports/reprocess", {});
+      const ok = r.results.filter((x: any) => x.status !== "error");
+      const changed = ok.reduce((a: number, x: any) => a + (x.updated || 0) + (x.inserted || 0), 0);
+      toast.success(`${ok.length} report(s) re-processed · ${changed} row(s) updated`);
+      const bad = r.results.filter((x: any) => x.status === "error");
+      if (bad.length) toast.error(`${bad.length} could not be re-processed: ${bad[0].file} — ${bad[0].error}`);
+      mutate();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
   return (
     <div className="space-y-4">
-      <PageIntro actions={<Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status filter">{STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}>
+      <PageIntro actions={<>{can("commit_import") && <Button variant="outline" disabled={busy} onClick={reprocess}>Re-process imported reports</Button>}<Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status filter">{STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></>}>
         Every report ever uploaded, with its checksum, detected period, record counts and outcome. Open a row to review, approve, map, reject or roll back.
       </PageIntro>
       {error && <Notice tone="danger">{error.message}</Notice>}

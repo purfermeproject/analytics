@@ -32,3 +32,27 @@ def test_dashboard_spend_gst_recharge_balance(client):
     rid = client.get("/api/recharges").json()["items"][0]["id"]
     assert client.delete(f"/api/recharges/{rid}").json()["deleted"]
     _ = date
+
+
+def test_reprocess_fills_values_from_improved_rules(client, db):
+    """An import made before a mapping fix (orders/revenue missing) is corrected by re-processing."""
+    from sqlalchemy import update
+
+    from app.models import AdPerformance
+
+    from .test_meta_export_format import HEADER, row
+    from .helpers import csv_bytes
+    data = csv_bytes([HEADER, row("Sales A", "10", "actions:offsite_conversion.fb_pixel_purchase", "1000", "5000", "100", "2.5")])
+    r = client.post("/api/uploads", files=[("files", ("Purferme-Project-Campaigns-1-Oct-2026-31-Oct-2026.csv", data, "text/csv"))],
+                    data={"auto_commit": "true"}).json()
+    imp_id = r["uploads"][0]["imports"][0]["id"]
+    db.execute(update(AdPerformance).values(attributed_orders=None, attributed_revenue=None))  # simulate the old import
+    db.commit()
+    meta = lambda: next(p for p in client.get("/api/ad-spend?from_month=2026-10&to_month=2026-10").json()["platforms"] if p["key"] == "meta_ads")
+    before = meta()
+    assert before["totals"]["spend"] == 1000 and before["totals"]["orders"] is None and before["totals"]["roas"] is None  # shown as "—", not 0
+    res = client.post("/api/imports/reprocess", json={}).json()["results"]
+    assert res[0]["status"] == "committed" and res[0]["updated"] == 1
+    after = meta()
+    assert after["totals"]["orders"] == 10 and after["totals"]["revenue"] == 2500 and after["totals"]["roas"] == 2.5
+    assert client.post(f"/api/imports/{imp_id}/rollback").status_code == 200  # rollback still works after re-processing

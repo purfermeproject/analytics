@@ -469,6 +469,24 @@ def commit_import(db: Session, imp: ImportRecord, *, force_duplicate: bool = Fal
     return imp
 
 
+def reprocess_import(db: Session, imp: ImportRecord) -> ImportRecord:
+    """Re-read an already imported file with the current template and processor rules and
+    upsert the result (e.g. after a mapping fix). Changes are audited under the same import,
+    so a later rollback still restores the state before this import."""
+    if imp.status not in COMMITTED_STATUSES:
+        raise PipelineError(f"Only imported reports can be re-processed (status: {imp.status})")
+    prev_status = imp.status
+    imp.status = "duplicate_file"
+    try:
+        return commit_import(db, imp, force_duplicate=True)
+    except PipelineError:
+        imp = db.get(ImportRecord, imp.id)
+        if imp.status == "duplicate_file":
+            imp.status = prev_status
+            db.commit()
+        raise
+
+
 def reject_import(db: Session, imp: ImportRecord) -> ImportRecord:
     if imp.status in COMMITTED_STATUSES:
         raise PipelineError("Committed imports must be rolled back, not rejected")

@@ -176,6 +176,33 @@ def commit(import_id: str, body: CommitBody, request: Request, background: Backg
     return {**import_summary(imp), "sheets_sync_scheduled": schedule_sheet_sync(background, db)}
 
 
+class ReprocessBody(BaseModel):
+    ids: list[str] | None = None        # specific imports; default = all imported reports
+    platform: str | None = None
+
+
+@router.post("/imports/reprocess")
+def reprocess(body: ReprocessBody, request: Request, background: BackgroundTasks, db: Session = Depends(get_db),
+              user: CurrentUser = Depends(require("commit_import"))):
+    """Re-read imported reports with the latest mapping rules (fills values added by later fixes)."""
+    if body.ids:
+        imps = [_get(db, i) for i in body.ids]
+    else:
+        q = select(ImportRecord).where(ImportRecord.status.in_(P.COMMITTED_STATUSES))
+        if body.platform:
+            q = q.where(ImportRecord.source_platform == body.platform)
+        imps = list(db.scalars(q.order_by(ImportRecord.uploaded_at)))
+    out = []
+    for imp in imps:
+        try:
+            imp = P.reprocess_import(db, imp)
+            out.append({"id": str(imp.id), "file": imp.file_name, "status": imp.status, "updated": imp.updated_records, "inserted": imp.inserted_records})
+        except P.PipelineError as exc:
+            out.append({"id": str(imp.id), "file": imp.file_name, "status": "error", "error": str(exc)})
+    audit(db, user, "import_reprocess", "import", None, {"count": len(out)}, request)
+    return {"results": out, "sheets_sync_scheduled": schedule_sheet_sync(background, db) if out else False}
+
+
 class BatchCommitBody(BaseModel):
     ids: list[str]
 

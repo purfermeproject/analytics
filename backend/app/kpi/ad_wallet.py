@@ -74,13 +74,13 @@ def ad_spend_dashboard(db: Session, first: date | None = None, last: date | None
     shown = [m for m in months_all if m >= first]
 
     out_platforms = []
-    month_totals = {m: {"spend": 0.0, "spend_incl_gst": 0.0, "recharged": 0.0, "orders": 0.0, "revenue": 0.0, "has_data": False} for m in shown}
+    month_totals = {m: {"spend": 0.0, "spend_incl_gst": 0.0, "recharged": 0.0, "orders": None, "revenue": None, "has_data": False} for m in shown}
     for p in platforms:
         w = wallets.get(p, {})
         rate = float(w.get("gst_rate") if w.get("gst_rate") is not None else 18.0)
         balance = float(w.get("opening_balance") or 0.0)
         rows = []
-        tot = {"spend": 0.0, "impressions": 0.0, "clicks": 0.0, "orders": 0.0, "revenue": 0.0, "gst": 0.0, "spend_incl_gst": 0.0, "recharged": 0.0}
+        tot = {k: None for k in ("spend", "impressions", "clicks", "orders", "revenue", "gst", "spend_incl_gst", "recharged")}
         any_data = False
         for m in months_all:
             v = by_pm.get((p, m), {})
@@ -103,13 +103,16 @@ def ad_spend_dashboard(db: Session, first: date | None = None, last: date | None
             rows.append(row)
             for k_out, k_in in (("spend", "spend"), ("impressions", "impressions"), ("clicks", "clicks"), ("orders", "orders"), ("revenue", "revenue"),
                                 ("gst", "gst"), ("spend_incl_gst", "spend_incl_gst"), ("recharged", "recharged")):
-                tot[k_out] += row[k_in] or 0.0
+                if row[k_in] is not None:
+                    tot[k_out] = (tot[k_out] or 0.0) + row[k_in]
             mt = month_totals[m]
             mt["spend"] += spend
             mt["spend_incl_gst"] += spend + gst
             mt["recharged"] += recharged
-            mt["orders"] += row["orders"] or 0.0
-            mt["revenue"] += row["revenue"] or 0.0
+            if row["orders"] is not None:
+                mt["orders"] = (mt["orders"] or 0.0) + row["orders"]
+            if row["revenue"] is not None:
+                mt["revenue"] = (mt["revenue"] or 0.0) + row["revenue"]
             mt["has_data"] = mt["has_data"] or has
             mt[p] = row["spend"]
         out_platforms.append({
@@ -119,13 +122,16 @@ def ad_spend_dashboard(db: Session, first: date | None = None, last: date | None
                        "cost_per_order": safe_div(tot["spend"], tot["orders"])},
             "wallet_balance": balance,
         })
-    t = {k: sum(p["totals"][k] for p in out_platforms) for k in ("spend", "orders", "revenue", "gst", "spend_incl_gst", "recharged")}
+    def _sum(k):
+        vals = [p["totals"][k] for p in out_platforms if p["totals"][k] is not None]
+        return float(sum(vals)) if vals else None
+    t = {k: _sum(k) for k in ("spend", "orders", "revenue", "gst", "spend_incl_gst", "recharged")}
     t["roas"] = safe_div(t["revenue"], t["spend"])
     t["wallet_balance"] = sum(p["wallet_balance"] for p in out_platforms)
     return {
         "from": first, "to": last, "data_from": data_start,
         "platforms": out_platforms,
-        "months": [{**{k: (v if isinstance(v, bool) or v else None) for k, v in month_totals[m].items()}, "month": m,
+        "months": [{**{k: (v if isinstance(v, bool) or v is None or k in ("orders", "revenue") else (v or None)) for k, v in month_totals[m].items()}, "month": m,
                     "roas": safe_div(month_totals[m]["revenue"], month_totals[m]["spend"])} for m in shown],
         "totals": t,
         "notes": ["ROAS uses each platform's own attributed revenue, so it is best compared within a platform over time.",
