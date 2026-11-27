@@ -70,7 +70,15 @@ export default function ImportDetail() {
       {imp.error_details && <Notice tone="danger">{imp.error_details}</Notice>}
       {p.report_issues?.map((x: string, i: number) => <Notice key={i} tone="warning">{x}</Notice>)}
       {p.ambiguous && <Notice tone="warning">Two report types matched almost equally. Confirm the report type below before importing.</Notice>}
-      {p.duplicate_file_of && <Notice tone="warning">This exact file was imported before. Importing again changes nothing unless values differ.</Notice>}
+      {p.duplicate_file_of && !committed && (
+        <Notice tone="warning">
+          <p>This exact file (same content, whatever its name) was already imported. Importing it again changes nothing.</p>
+          <p>If that earlier import was a mistake, open it and click <b>Roll back</b>, then come back here and click <b>Approve and import</b>.</p>
+          <p className="flex flex-wrap gap-2 pt-1">
+            <Link href={`/imports/${p.duplicate_file_of}`} className="font-medium underline">Open the earlier import</Link>
+          </p>
+        </Notice>
+      )}
       {p.range_conflict_count > 0 && <Notice tone="warning">{p.range_conflict_count} existing records cover a period that only partly overlaps this report ({p.range_conflicts.map((c: any) => `${c.period_start}–${c.period_end}`).slice(0, 3).join(", ")}). Importing will replace them only if you confirm.</Notice>}
       {p.supersedes_records > 0 && <Notice>{p.supersedes_records} existing records from a shorter report for the same period will be replaced by this more complete report.</Notice>}
       {p.verification === "unverified" && <Notice tone="warning">The “{p.template_name}” template has not yet been validated against an original platform file. Check the mapped columns below.</Notice>}
