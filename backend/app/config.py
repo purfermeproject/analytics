@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     # Create tables from the ORM metadata on startup (dev/SQLite only; use migrations on Postgres).
     auto_create_tables: bool = True
     # Apply SQL migrations from backend/migrations on startup (plain PostgreSQL hosting)
-    run_migrations: bool = False
+    run_migrations: bool = True
 
     # Authentication: "local" = built-in email/password login (plain PostgreSQL hosting);
     # "supabase" verifies Supabase JWTs; "dev" trusts a fixed local admin user (never in production).

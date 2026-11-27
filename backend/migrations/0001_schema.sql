@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS ad_performance (
 	attributed_units NUMERIC(18, 4),
 	attributed_revenue NUMERIC(18, 4),
 	new_to_brand_orders NUMERIC(18, 4),
-	attribution_window VARCHAR(40),
+	attribution_window VARCHAR(200),
 	id BIGSERIAL NOT NULL,
 	record_key VARCHAR(64) NOT NULL,
 	source_platform VARCHAR(40) NOT NULL,

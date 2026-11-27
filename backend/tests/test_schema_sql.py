@@ -36,3 +36,9 @@ def test_migrations_apply_cleanly_on_postgres():
     finally:
         with eng.begin() as conn:
             conn.execute(text("DROP SCHEMA IF EXISTS migration_check CASCADE"))
+
+
+def test_attribution_window_fits_meta_settings():
+    # Meta exports "7-day click, 1-day view or 1-day engaged view" (46 chars)
+    from app.models import AdPerformance
+    assert AdPerformance.__table__.c.attribution_window.type.length >= 100

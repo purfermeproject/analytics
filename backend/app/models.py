@@ -352,7 +352,7 @@ class AdPerformance(FactMixin, Base):
     attributed_units: Mapped[float | None] = mapped_column(Qty())
     attributed_revenue: Mapped[float | None] = mapped_column(Money())
     new_to_brand_orders: Mapped[float | None] = mapped_column(Qty())
-    attribution_window: Mapped[str | None] = mapped_column(String(40))
+    attribution_window: Mapped[str | None] = mapped_column(String(200))
 
 
 class SalesPerformance(FactMixin, Base):
