@@ -1,0 +1,199 @@
+"use client";
+import { Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { BarSeriesChart } from "@/components/charts";
+import { DataTable } from "@/components/data";
+import { useCan } from "@/components/shell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Label, Select } from "@/components/ui/input";
+import { Dialog, EmptyState, Notice, Tabs } from "@/components/ui/misc";
+import { del, download, post, put, useApi } from "@/lib/api";
+import { ENTITY_COLOR, SERIES, cn, fmt, fmtDate } from "@/lib/utils";
+
+const monthLabel = (m: string) => new Date(`${m}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+const ym = (m?: string) => (m ? m.slice(0, 7) : "");
+const today = () => new Date().toISOString().slice(0, 10);
+const whole = (v: number | null | undefined) => (v == null ? null : Math.round(v));
+
+function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "bad" | "good" }) {
+  return (
+    <Card className="p-4">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className={cn("num mt-1 text-2xl font-semibold", tone === "bad" && "text-[var(--status-bad)]", tone === "good" && "text-[var(--status-good)]")}>{value}</p>
+      {sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p>}
+    </Card>
+  );
+}
+
+export default function AdSpendPage() {
+  const can = useCan();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const q = from && to ? `?from_month=${from}&to_month=${to}` : "";
+  const { data, error, mutate } = useApi<any>(`/api/ad-spend${q}`);
+  const { data: rech, mutate: mutateR } = useApi<any>("/api/recharges");
+  const [tab, setTab] = useState("all");
+  const [rcEdit, setRcEdit] = useState<any | null>(null);
+  const [wEdit, setWEdit] = useState<any | null>(null);
+  useEffect(() => { if (data && !from) { setFrom(ym(data.from)); setTo(ym(data.to)); } }, [data, from]);
+
+  const platforms = data?.platforms ?? [];
+  const chartData = useMemo(() => (data?.months ?? []).map((m: any) => ({ ...m, label: monthLabel(m.month) })), [data]);
+  const refresh = () => { mutate(); mutateR(); };
+
+  const saveRecharge = async () => {
+    try {
+      const body = { ...rcEdit, amount: Number(rcEdit.amount) };
+      if (rcEdit.id) await put(`/api/recharges/${rcEdit.id}`, body); else await post("/api/recharges", body);
+      toast.success("Recharge saved"); setRcEdit(null); refresh();
+    } catch (e: any) { toast.error(e.message); }
+  };
+  const saveWallet = async () => {
+    try {
+      await put(`/api/ad-wallets/${wEdit.key}`, { gst_rate: Number(wEdit.gst_rate), opening_balance: Number(wEdit.opening_balance || 0) });
+      toast.success("Saved"); setWEdit(null); refresh();
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  if (error) return <Notice tone="danger">{error.message}</Notice>;
+  const t = data?.totals;
+  const active = platforms.find((p: any) => p.key === tab);
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end gap-3">
+        <div><Label>From</Label><Input type="month" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" /></div>
+        <div><Label>To</Label><Input type="month" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" /></div>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {can("manage_recharges") && <Button onClick={() => setRcEdit({ recharge_date: today(), ad_platform: "meta_ads", amount: "", payment_mode: "", reference: "", notes: "" })}><Plus /> Add recharge</Button>}
+          <Button variant="outline" onClick={() => download("/api/exports/ad-spend-tracker", "PurFerme_Ad_Spend_Tracker.xlsx").catch((e) => toast.error(e.message))}><Download /> Excel</Button>
+        </div>
+      </div>
+
+      {t && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <Stat label="Ad spend (excl. GST)" value={fmt(t.spend, "inr")} sub={`${monthLabel(data.from)} – ${monthLabel(data.to)}`} />
+          <Stat label="GST on spend" value={fmt(t.gst, "inr")} />
+          <Stat label="Spend incl. GST" value={fmt(t.spend_incl_gst, "inr")} />
+          <Stat label="Recharged" value={fmt(t.recharged, "inr")} />
+          <Stat label="Wallet balance now" value={fmt(t.wallet_balance, "inr")} tone={t.wallet_balance < 0 ? "bad" : "good"} sub="All platforms" />
+          <Stat label="ROAS (attributed)" value={fmt(t.roas, "ratio")} sub={`${fmt(whole(t.orders))} orders · revenue ${fmt(t.revenue, "inr")}`} />
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {platforms.map((p: any) => (
+          <Card key={p.key} className={cn("cursor-pointer p-4 transition-colors hover:bg-accent/40", tab === p.key && "ring-2 ring-primary")} onClick={() => setTab(p.key)}>
+            <div className="flex items-center justify-between">
+              <p className="flex items-center gap-2 text-sm font-semibold"><span className="size-2.5 rounded-full" style={{ background: ENTITY_COLOR[p.key] }} />{p.label}</p>
+              {can("manage_recharges") && <button aria-label={`Edit ${p.label} GST and opening balance`} onClick={(e) => { e.stopPropagation(); setWEdit({ ...p }); }} className="rounded p-1 text-muted-foreground hover:bg-accent"><Pencil className="size-3.5" /></button>}
+            </div>
+            {p.has_data ? (
+              <div className="mt-2 grid grid-cols-2 gap-y-1 text-xs">
+                <span className="text-muted-foreground">Spend</span><span className="num text-right font-medium">{fmt(p.totals.spend, "inr")}</span>
+                <span className="text-muted-foreground">Orders</span><span className="num text-right">{fmt(whole(p.totals.orders))}</span>
+                <span className="text-muted-foreground">ROAS</span><span className="num text-right">{fmt(p.totals.roas, "ratio")}</span>
+                <span className="text-muted-foreground">Recharged</span><span className="num text-right">{fmt(p.totals.recharged || null, "inr")}</span>
+                <span className="text-muted-foreground">Wallet balance</span>
+                <span className={cn("num text-right font-semibold", p.wallet_balance < 0 ? "text-[var(--status-bad)]" : "text-[var(--status-good)]")}>{fmt(p.wallet_balance, "inr")}</span>
+              </div>
+            ) : <p className="mt-3 text-xs text-muted-foreground">No data yet — upload this platform’s ad report.</p>}
+          </Card>
+        ))}
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle>Monthly ad spend by platform (₹, excl. GST)</CardTitle></CardHeader>
+        <CardContent>
+          <BarSeriesChart data={chartData} unit="inr" stacked height={280}
+            series={platforms.filter((p: any) => p.has_data).map((p: any) => ({ key: p.key, label: p.label, color: ENTITY_COLOR[p.key] ?? SERIES[7] }))} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <CardTitle>Month by month</CardTitle>
+          <Tabs value={tab} onChange={setTab} items={[{ key: "all", label: "All platforms" }, ...platforms.map((p: any) => ({ key: p.key, label: p.label }))]} />
+        </CardHeader>
+        <CardContent>
+          {tab === "all" ? (
+            <DataTable search={false} rows={data?.months} rowKey={(r) => r.month} columns={[
+              { key: "month", label: "Month", render: (r) => monthLabel(r.month), value: (r) => r.month },
+              ...platforms.map((p: any) => ({ key: p.key, label: p.label, unit: "inr" as const })),
+              { key: "spend", label: "Total spend", unit: "inr" }, { key: "spend_incl_gst", label: "Incl. GST", unit: "inr" },
+              { key: "recharged", label: "Recharged", unit: "inr" }, { key: "orders", label: "Orders", value: (r) => r.orders, render: (r) => fmt(whole(r.orders)) },
+              { key: "revenue", label: "Revenue", unit: "inr" }, { key: "roas", label: "ROAS", unit: "ratio" },
+            ]} />
+          ) : active && (
+            <DataTable search={false} rows={active.rows} rowKey={(r) => r.month} columns={[
+              { key: "month", label: "Month", render: (r) => monthLabel(r.month), value: (r) => r.month },
+              { key: "spend", label: "Spend", unit: "inr" }, { key: "impressions", label: "Impressions", unit: "num" },
+              { key: "clicks", label: "Clicks", unit: "num" }, { key: "ctr", label: "CTR", unit: "pct" }, { key: "cpc", label: "CPC", unit: "inr2" },
+              { key: "orders", label: "Orders", value: (r) => r.orders, render: (r) => fmt(whole(r.orders)) }, { key: "revenue", label: "Revenue", unit: "inr" }, { key: "roas", label: "ROAS", unit: "ratio" },
+              { key: "cost_per_order", label: "Cost / order", unit: "inr" }, { key: "gst", label: `GST (${active.gst_rate}%)`, unit: "inr" },
+              { key: "spend_incl_gst", label: "Incl. GST", unit: "inr" }, { key: "recharged", label: "Recharged", unit: "inr" },
+              { key: "wallet_balance", label: "Wallet balance", value: (r) => r.wallet_balance,
+                render: (r) => <span className={r.wallet_balance < 0 ? "text-[var(--status-bad)]" : ""}>{fmt(r.wallet_balance, "inr")}</span> },
+            ]} />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle>Recharges</CardTitle>
+          {can("manage_recharges") && <Button size="sm" variant="outline" onClick={() => setRcEdit({ recharge_date: today(), ad_platform: "meta_ads", amount: "" })}><Plus /> Add</Button>}
+        </CardHeader>
+        <CardContent>
+          {rech?.items?.length ? (
+            <DataTable search={false} rows={rech.items} rowKey={(r) => String(r.id)} maxHeight={360} columns={[
+              { key: "recharge_date", label: "Date", render: (r) => fmtDate(r.recharge_date) }, { key: "label", label: "Platform" },
+              { key: "amount", label: "Amount (incl. GST)", unit: "inr2" }, { key: "payment_mode", label: "Mode" },
+              { key: "reference", label: "Reference" }, { key: "notes", label: "Notes" },
+              { key: "id", label: "", render: (r) => can("manage_recharges") && (
+                <span className="flex gap-1">
+                  <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => setRcEdit({ ...r })}><Pencil /></Button>
+                  <Button size="icon" variant="ghost" aria-label="Delete" onClick={async () => { if (confirm("Delete this recharge?")) { await del(`/api/recharges/${r.id}`); refresh(); } }}><Trash2 /></Button>
+                </span>) },
+            ]} />
+          ) : <EmptyState title="No recharges yet">Add each top-up of an ad account here; the wallet balance updates automatically.</EmptyState>}
+        </CardContent>
+      </Card>
+      <p className="text-xs text-muted-foreground">{data?.notes?.join(" ")} Upload new ad reports in <b>Upload Reports</b>; they appear here after import.</p>
+
+      <Dialog open={!!rcEdit} onClose={() => setRcEdit(null)} title={rcEdit?.id ? "Edit recharge" : "Add recharge"}>
+        {rcEdit && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>Date</Label><Input type="date" value={rcEdit.recharge_date} onChange={(e) => setRcEdit({ ...rcEdit, recharge_date: e.target.value })} /></div>
+              <div><Label>Platform</Label><Select className="w-full" value={rcEdit.ad_platform} onChange={(e) => setRcEdit({ ...rcEdit, ad_platform: e.target.value })}>
+                {Object.entries(rech?.ad_platforms ?? {}).map(([k, v]: any) => <option key={k} value={k}>{v}</option>)}</Select></div>
+              <div><Label>Amount paid (₹, incl. GST)</Label><Input type="number" min="0" step="any" value={rcEdit.amount} onChange={(e) => setRcEdit({ ...rcEdit, amount: e.target.value })} placeholder="e.g. 25000" /></div>
+              <div><Label>Payment mode</Label><Select className="w-full" value={rcEdit.payment_mode ?? ""} onChange={(e) => setRcEdit({ ...rcEdit, payment_mode: e.target.value || null })}>
+                <option value="">—</option>{["Card", "UPI", "Net banking", "Bank transfer", "Wallet adjustment", "Other"].map((m) => <option key={m}>{m}</option>)}</Select></div>
+              <div className="col-span-2"><Label>Reference / invoice no.</Label><Input value={rcEdit.reference ?? ""} onChange={(e) => setRcEdit({ ...rcEdit, reference: e.target.value })} /></div>
+              <div className="col-span-2"><Label>Notes</Label><Input value={rcEdit.notes ?? ""} onChange={(e) => setRcEdit({ ...rcEdit, notes: e.target.value })} /></div>
+            </div>
+            <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setRcEdit(null)}>Cancel</Button>
+              <Button onClick={saveRecharge} disabled={!rcEdit.amount || Number(rcEdit.amount) <= 0 || !rcEdit.recharge_date}>Save</Button></div>
+          </div>
+        )}
+      </Dialog>
+      <Dialog open={!!wEdit} onClose={() => setWEdit(null)} title={`${wEdit?.label ?? ""} — GST & opening balance`}>
+        {wEdit && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>GST on ad spend (%)</Label><Input type="number" step="any" value={wEdit.gst_rate} onChange={(e) => setWEdit({ ...wEdit, gst_rate: e.target.value })} /></div>
+              <div><Label>Wallet balance before {data?.data_from ? monthLabel(data.data_from) : "first month"} (₹)</Label><Input type="number" step="any" value={wEdit.opening_balance} onChange={(e) => setWEdit({ ...wEdit, opening_balance: e.target.value })} /></div>
+            </div>
+            <p className="text-xs text-muted-foreground">18% is the usual GST on digital advertising in India — change it if your invoices differ.</p>
+            <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setWEdit(null)}>Cancel</Button><Button onClick={saveWallet}>Save</Button></div>
+          </div>
+        )}
+      </Dialog>
+      {!platforms.some((p: any) => p.has_data) && data && <Badge variant="muted">No ad data yet</Badge>}
+    </div>
+  );
+}

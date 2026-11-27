@@ -105,6 +105,24 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE INDEX IF NOT EXISTS ix_products_category ON products (category);
 
+CREATE TABLE IF NOT EXISTS recharges (
+	id BIGSERIAL NOT NULL,
+	recharge_date DATE NOT NULL,
+	ad_platform VARCHAR(40) NOT NULL,
+	amount NUMERIC(18, 4) NOT NULL,
+	payment_mode VARCHAR(40),
+	reference VARCHAR(200),
+	notes TEXT,
+	created_by VARCHAR(320),
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	PRIMARY KEY (id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_recharges_ad_platform ON recharges (ad_platform);
+
+CREATE INDEX IF NOT EXISTS ix_recharges_recharge_date ON recharges (recharge_date);
+
 CREATE TABLE IF NOT EXISTS report_templates (
 	id BIGSERIAL NOT NULL,
 	key VARCHAR(120) NOT NULL,

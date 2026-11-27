@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
 from . import models  # noqa: F401 - register tables
-from .api import analytics, exports, imports, products, settings, templates
+from .api import ad_spend, analytics, exports, imports, products, settings, templates
 from .config import get_settings
 from .db import Base, SessionLocal, get_engine
 from .ingestion.registry import seed_templates
@@ -45,7 +45,7 @@ def create_app() -> FastAPI:
                   docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.add_middleware(CORSMiddleware, allow_origins=s.cors_origin_list, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"], expose_headers=["Content-Disposition"])
-    for r in (analytics, imports, products, templates, settings, exports):
+    for r in (analytics, ad_spend, imports, products, templates, settings, exports):
         app.include_router(r.router)
 
     @app.get("/api/health")

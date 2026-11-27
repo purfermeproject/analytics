@@ -32,7 +32,7 @@ def test_migrations_apply_cleanly_on_postgres():
                 raw.close()
         with eng.connect() as conn:
             n = conn.execute(text("SELECT count(*) FROM pg_tables WHERE schemaname='migration_check' AND rowsecurity")).scalar()
-            assert n == 19
+            assert n == 20
     finally:
         with eng.begin() as conn:
             conn.execute(text("DROP SCHEMA IF EXISTS migration_check CASCADE"))

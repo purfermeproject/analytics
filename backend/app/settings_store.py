@@ -31,6 +31,9 @@ DEFAULTS: dict[str, object] = {
     "attribution": {"show_blended_roas": True},
     "sheets": {"spreadsheet_id": None, "auto_sync": True},
     "retention": {"raw_file_days": None, "audit_log_days": None},
+    # Ad wallets: GST charged on ad spend and the wallet balance before the first month with data
+    "ad_wallets": {p: {"gst_rate": 18.0, "opening_balance": 0.0}
+                   for p in ("amazon_ads", "flipkart_ads", "instamart_ads", "meta_ads", "google_ads")},
 }
 
 

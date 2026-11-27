@@ -1,0 +1,34 @@
+"""Simple ad spend & recharge dashboard."""
+from datetime import date
+
+from .test_pipeline import google_csv
+
+
+def test_dashboard_spend_gst_recharge_balance(client):
+    rows = [["Brand", "1", f"2026-10-{d:02d}", "1000", "10", "100", "1", "300"] for d in range(1, 11)]
+    client.post("/api/uploads", files=[("files", ("Google_oct.csv", google_csv(rows), "text/csv"))], data={"auto_commit": "true"})
+    assert client.post("/api/recharges", json={"recharge_date": "2026-10-02", "ad_platform": "google_ads", "amount": 2000}).status_code == 200
+    assert client.post("/api/recharges", json={"recharge_date": "2026-11-05", "ad_platform": "meta_ads", "amount": 500}).status_code == 200
+    assert client.post("/api/recharges", json={"recharge_date": "2026-11-05", "ad_platform": "meta_ads", "amount": -5}).status_code == 422
+    client.put("/api/ad-wallets/google_ads", json={"gst_rate": 18, "opening_balance": 100})
+    d = client.get("/api/ad-spend?from_month=2026-10&to_month=2026-11").json()
+    g = next(p for p in d["platforms"] if p["key"] == "google_ads")
+    oct_ = g["rows"][0]
+    assert oct_["spend"] == 1000 and oct_["gst"] == 180 and oct_["spend_incl_gst"] == 1180 and oct_["recharged"] == 2000
+    assert oct_["orders"] == 10 and oct_["roas"] == 3.0
+    assert oct_["wallet_balance"] == 100 + 2000 - 1180 and g["wallet_balance"] == 920
+    meta = next(p for p in d["platforms"] if p["key"] == "meta_ads")
+    assert meta["wallet_balance"] == 500 and meta["rows"][1]["recharged"] == 500 and meta["rows"][1]["spend"] is None
+    assert [p["key"] for p in d["platforms"]][:4] == ["amazon_ads", "flipkart_ads", "instamart_ads", "meta_ads"]
+    assert d["totals"]["recharged"] == 2500 and d["totals"]["spend"] == 1000
+    assert d["months"][0]["month"] == "2026-10-01" and d["months"][0]["spend"] == 1000
+    # recharges flow into the Excel tracker
+    import io
+
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(client.get("/api/exports/ad-spend-tracker").content))
+    log = [r for r in wb["Recharge Log"].iter_rows(min_row=2, max_col=3, values_only=True) if r[0]]
+    assert len(log) == 2 and log[0][1] == "Google Ads" and log[0][2] == 2000
+    rid = client.get("/api/recharges").json()["items"][0]["id"]
+    assert client.delete(f"/api/recharges/{rid}").json()["deleted"]
+    _ = date

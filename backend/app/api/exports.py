@@ -97,6 +97,8 @@ def _tracker_rows(db: Session) -> list[list]:
 
 
 def _tracker_response(db: Session, existing_bytes: bytes | None):
+    from sqlalchemy import select
+
     from ..exports.tracker import build_tracker, read_tracker
 
     existing = None
@@ -105,6 +107,21 @@ def _tracker_response(db: Session, existing_bytes: bytes | None):
             existing = read_tracker(existing_bytes)
         except Exception as exc:
             raise HTTPException(400, f"Could not read the tracker file you attached: {exc}") from exc
+    from ..exports.tracker import AD_PLATFORM_LABEL
+    from ..models import Recharge
+    from ..settings_store import get_setting
+
+    existing = existing or {"recharges": [], "manual_rows": [], "gst": {}, "opening": {}}
+    seen = {(r[0], r[1], round(float(r[2] or 0), 2)) for r in existing["recharges"] if r[0]}
+    for r in db.scalars(select(Recharge).order_by(Recharge.recharge_date)):
+        label = AD_PLATFORM_LABEL.get(r.ad_platform, r.ad_platform)
+        if (r.recharge_date, label, round(float(r.amount), 2)) not in seen:
+            existing["recharges"].append([r.recharge_date, label, float(r.amount), r.payment_mode, r.reference, r.notes])
+    existing["recharges"].sort(key=lambda x: (x[0] or date.min) if isinstance(x[0], date) else date.min)
+    for key, w in (get_setting(db, "ad_wallets") or {}).items():
+        label = AD_PLATFORM_LABEL.get(key, key)
+        existing["gst"].setdefault(label, float(w.get("gst_rate", 18.0)) / 100)
+        existing["opening"].setdefault(label, float(w.get("opening_balance") or 0.0))
     data, stats = build_tracker(_tracker_rows(db), existing)
     resp = _send(data, "PurFerme_Ad_Spend_Tracker.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     resp.headers["X-Tracker-Stats"] = ";".join(f"{k}={v if not isinstance(v, list) else '|'.join(v)}" for k, v in stats.items())

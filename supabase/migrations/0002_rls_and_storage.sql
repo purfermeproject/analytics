@@ -38,7 +38,8 @@ BEGIN
   FOREACH t IN ARRAY ARRAY[
     'app_settings','app_users','audit_logs','platform_accounts','campaign_channel_rules','performance_targets',
     'products','product_identifiers','bundle_components','report_templates','upload_batches','imports','import_errors',
-    'record_changes','ad_performance','sales_performance','inventory_snapshots','financial_transactions','sheet_sync_runs']
+    'record_changes','ad_performance','sales_performance','inventory_snapshots','financial_transactions','sheet_sync_runs',
+    'recharges']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON %I FROM anon, authenticated', t);
@@ -57,6 +58,10 @@ CREATE POLICY read_sales ON sales_performance FOR SELECT TO authenticated
 DROP POLICY IF EXISTS read_inventory ON inventory_snapshots;
 CREATE POLICY read_inventory ON inventory_snapshots FOR SELECT TO authenticated
   USING (app_role() IN ('admin','operations','management'));
+
+DROP POLICY IF EXISTS read_recharges ON recharges;
+CREATE POLICY read_recharges ON recharges FOR SELECT TO authenticated
+  USING (app_role() IN ('admin','marketing','management'));
 
 DROP POLICY IF EXISTS read_financial ON financial_transactions;
 CREATE POLICY read_financial ON financial_transactions FOR SELECT TO authenticated

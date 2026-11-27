@@ -417,6 +417,21 @@ class FinancialTransaction(FactMixin, Base):
     settlement_amount: Mapped[float | None] = mapped_column(Money())
 
 
+# --------------------------------------------------------------------------- ad wallet recharges
+class Recharge(TimestampMixin, Base):
+    """Money added to an advertising account / wallet (entered manually)."""
+
+    __tablename__ = "recharges"
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    recharge_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    ad_platform: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    amount: Mapped[float] = mapped_column(Money(), nullable=False)  # amount paid, incl. GST
+    payment_mode: Mapped[str | None] = mapped_column(String(40))
+    reference: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(320))
+
+
 # --------------------------------------------------------------------------- Google Sheets
 class SheetSyncRun(Base):
     __tablename__ = "sheet_sync_runs"
