@@ -73,9 +73,9 @@ export async function uploadWithProgress(path: string, form: FormData, onProgres
   });
 }
 
-/** Download a file from an authenticated endpoint. */
-export async function download(path: string, fallbackName = "export") {
-  const res = await fetch(`${API_URL}${path}`, { headers: await headers() });
+/** Download a file from an authenticated endpoint (GET, or POST with a form). */
+export async function download(path: string, fallbackName = "export", form?: FormData) {
+  const res = await fetch(`${API_URL}${path}`, form ? { method: "POST", body: form, headers: await headers() } : { headers: await headers() });
   if (!res.ok) {
     let msg = `Export failed (${res.status})`;
     try { msg = messageOf(await res.json(), msg); } catch { /* ignore */ }

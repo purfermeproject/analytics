@@ -26,8 +26,26 @@ export default function ReportsPage() {
     setBusy(id);
     try { await fn(); } catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
   };
+  const [tracker, setTracker] = useState<File | null>(null);
   return (
     <div className="space-y-6">
+      <ChartCard title="Ad spend tracker (Excel)" description="Amazon · Flipkart · Instamart · Meta: monthly spend, orders, ROAS, GST, recharges and wallet balance, filled from every imported advertising report.">
+        <div className="space-y-3 text-sm">
+          <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+            <li>Upload and import last month’s ad reports in <b>Upload Reports</b>.</li>
+            <li>Attach your current tracker file (optional — it keeps your Recharge Log, Settings and any rows you typed yourself).</li>
+            <li>Click <b>Update tracker</b> and save the downloaded file in place of the old one.</li>
+          </ol>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="file" accept=".xlsx" className="max-w-sm" aria-label="Current tracker file" onChange={(e) => setTracker(e.target.files?.[0] ?? null)} />
+            <Button disabled={!!busy} onClick={() => run("tracker", async () => {
+              if (tracker) { const form = new FormData(); form.append("tracker", tracker); await download("/api/exports/ad-spend-tracker", "PurFerme_Ad_Spend_Tracker.xlsx", form); }
+              else await download("/api/exports/ad-spend-tracker", "PurFerme_Ad_Spend_Tracker.xlsx");
+              toast.success(tracker ? "Tracker updated — recharges and settings kept" : "New tracker downloaded");
+            })}><FileSpreadsheet /> {tracker ? "Update tracker" : "Download new tracker"}</Button>
+          </div>
+        </div>
+      </ChartCard>
       <ChartCard title="Consolidated monthly report" description="All platforms in one workbook / PDF summary">
         <div className="flex flex-wrap items-center gap-2">
           <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" aria-label="Month" />

@@ -4,7 +4,7 @@ from __future__ import annotations
 import io
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -67,6 +67,63 @@ def monthly_consolidated(month: str = Query(..., description="YYYY-MM"), format:
         return _send(pdf, f"{name}.pdf", "application/pdf")
     return _send(to_xlsx(sheets, f"Pur' Ferme Monthly Report {start:%b %Y}"), f"{name}.xlsx",
                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def _tracker_rows(db: Session) -> list[list]:
+    from sqlalchemy import func, select
+
+    from ..exports.tracker import AD_PLATFORM_LABEL, IMPORTED_PREFIX
+    from ..kpi.data import load_ads
+    from ..models import AdPerformance
+
+    lo, hi = db.execute(select(func.min(AdPerformance.period_start), func.max(AdPerformance.period_end))).one()
+    if lo is None:
+        return []
+    ads = load_ads(db, Filters(lo, hi))  # one reporting level per platform/period: never double counted
+    rows = []
+    src = {}
+    if not ads.empty:
+        ids = [int(i) for i in ads["id"]]
+        for i in range(0, len(ids), 500):
+            for rid, rep in db.execute(select(AdPerformance.id, AdPerformance.source_report).where(AdPerformance.id.in_(ids[i:i + 500]))):
+                src[rid] = rep
+    for r in ads.itertuples():
+        label = AD_PLATFORM_LABEL.get(r.ad_platform, r.ad_platform)
+        val = lambda v: None if v is None or (isinstance(v, float) and v != v) else float(v)
+        rows.append([label, r.period_start, r.period_end, r.campaign_name or r.campaign_id or "(all campaigns)", val(r.spend), val(r.impressions),
+                     val(r.clicks), val(r.attributed_orders), val(r.attributed_revenue), r.attribution_window,
+                     IMPORTED_PREFIX + (src.get(int(r.id)) or r.source_platform)])
+    return rows
+
+
+def _tracker_response(db: Session, existing_bytes: bytes | None):
+    from ..exports.tracker import build_tracker, read_tracker
+
+    existing = None
+    if existing_bytes:
+        try:
+            existing = read_tracker(existing_bytes)
+        except Exception as exc:
+            raise HTTPException(400, f"Could not read the tracker file you attached: {exc}") from exc
+    data, stats = build_tracker(_tracker_rows(db), existing)
+    resp = _send(data, "PurFerme_Ad_Spend_Tracker.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp.headers["X-Tracker-Stats"] = ";".join(f"{k}={v if not isinstance(v, list) else '|'.join(v)}" for k, v in stats.items())
+    resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition, X-Tracker-Stats"
+    return resp
+
+
+@router.get("/ad-spend-tracker")
+def ad_spend_tracker(db: Session = Depends(get_db), _: CurrentUser = Depends(require("export"))):
+    """New ad spend & recharge tracker filled from all imported advertising reports."""
+    return _tracker_response(db, None)
+
+
+@router.post("/ad-spend-tracker")
+async def update_ad_spend_tracker(tracker: UploadFile = File(...), db: Session = Depends(get_db), _: CurrentUser = Depends(require("export"))):
+    """Refresh an existing tracker: Ad Data is rebuilt from imported reports; the Recharge Log, Settings and
+    manually typed Ad Data rows from the attached file are kept."""
+    data = await tracker.read(30 * 1024 * 1024)
+    return _tracker_response(db, data)
 
 
 @router.get("/{report}")
