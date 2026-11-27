@@ -141,10 +141,8 @@ export default function AdSpendPage() {
         </Notice>
       )}
       {t && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <Stat label="Ad spend (excl. GST)" value={fmt(t.spend, "inr")} sub={`${monthLabel(data.from)} – ${monthLabel(data.to)}`} />
-          <Stat label="GST on spend" value={fmt(t.gst, "inr")} />
-          <Stat label="Spend incl. GST" value={fmt(t.spend_incl_gst, "inr")} />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Ad spend" value={fmt(t.spend, "inr")} sub={`${monthLabel(data.from)} – ${monthLabel(data.to)} · as in platform reports`} />
           <Stat label="Recharged" value={fmt(t.recharged, "inr")} />
           <Stat label="Wallet balance now" value={fmt(t.wallet_balance, "inr")} tone={t.wallet_balance < 0 ? "bad" : "good"} sub="All platforms" />
           <Stat label="ROAS (attributed)" value={fmt(t.roas, "ratio")} sub={`${fmt(whole(t.orders))} orders · revenue ${fmt(t.revenue, "inr")}`} />
@@ -173,7 +171,7 @@ export default function AdSpendPage() {
       </div>
 
       <Card>
-        <CardHeader><CardTitle>Monthly ad spend by platform (₹, excl. GST)</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Monthly ad spend by platform (₹)</CardTitle></CardHeader>
         <CardContent>
           <BarSeriesChart data={chartData} unit="inr" stacked height={280}
             series={platforms.filter((p: any) => p.has_data).map((p: any) => ({ key: p.key, label: p.label, color: ENTITY_COLOR[p.key] ?? SERIES[7] }))} />
@@ -190,7 +188,7 @@ export default function AdSpendPage() {
             <DataTable search={false} rows={data?.months} rowKey={(r) => r.month} columns={[
               { key: "month", label: "Month", render: (r) => monthLabel(r.month), value: (r) => r.month },
               ...platforms.map((p: any) => ({ key: p.key, label: p.label, unit: "inr" as const })),
-              { key: "spend", label: "Total spend", unit: "inr" }, { key: "spend_incl_gst", label: "Incl. GST", unit: "inr" },
+              { key: "spend", label: "Total spend", unit: "inr" },
               { key: "recharged", label: "Recharged", unit: "inr" }, { key: "orders", label: "Orders", value: (r) => r.orders, render: (r) => fmt(whole(r.orders)) },
               { key: "revenue", label: "Revenue", unit: "inr" }, { key: "roas", label: "ROAS", unit: "ratio" },
             ]} />
@@ -200,8 +198,7 @@ export default function AdSpendPage() {
               { key: "spend", label: "Spend", unit: "inr" }, { key: "impressions", label: "Impressions", unit: "num" },
               { key: "clicks", label: "Clicks", unit: "num" }, { key: "ctr", label: "CTR", unit: "pct" }, { key: "cpc", label: "CPC", unit: "inr2" },
               { key: "orders", label: "Orders", value: (r) => r.orders, render: (r) => fmt(whole(r.orders)) }, { key: "revenue", label: "Revenue", unit: "inr" }, { key: "roas", label: "ROAS", unit: "ratio" },
-              { key: "cost_per_order", label: "Cost / order", unit: "inr" }, { key: "gst", label: `GST (${active.gst_rate}%)`, unit: "inr" },
-              { key: "spend_incl_gst", label: "Incl. GST", unit: "inr" }, { key: "recharged", label: "Recharged", unit: "inr" },
+              { key: "cost_per_order", label: "Cost / order", unit: "inr" }, { key: "recharged", label: "Recharged", unit: "inr" },
               { key: "wallet_balance", label: "Wallet balance", value: (r) => r.wallet_balance,
                 render: (r) => <span className={r.wallet_balance < 0 ? "text-[var(--status-bad)]" : ""}>{fmt(r.wallet_balance, "inr")}</span> },
             ]} />
@@ -218,7 +215,7 @@ export default function AdSpendPage() {
           {rech?.items?.length ? (
             <DataTable search={false} rows={rech.items} rowKey={(r) => String(r.id)} maxHeight={360} columns={[
               { key: "recharge_date", label: "Date", render: (r) => fmtDate(r.recharge_date) }, { key: "label", label: "Platform" },
-              { key: "amount", label: "Amount (incl. GST)", unit: "inr2" }, { key: "payment_mode", label: "Mode" },
+              { key: "amount", label: "Amount paid", unit: "inr2" }, { key: "payment_mode", label: "Mode" },
               { key: "reference", label: "Reference" }, { key: "notes", label: "Notes" },
               { key: "id", label: "", render: (r) => can("manage_recharges") && (
                 <span className="flex gap-1">
@@ -238,7 +235,7 @@ export default function AdSpendPage() {
               <div><Label>Date</Label><Input type="date" value={rcEdit.recharge_date} onChange={(e) => setRcEdit({ ...rcEdit, recharge_date: e.target.value })} /></div>
               <div><Label>Platform</Label><Select className="w-full" value={rcEdit.ad_platform} onChange={(e) => setRcEdit({ ...rcEdit, ad_platform: e.target.value })}>
                 {Object.entries(rech?.ad_platforms ?? {}).map(([k, v]: any) => <option key={k} value={k}>{v}</option>)}</Select></div>
-              <div><Label>Amount paid (₹, incl. GST)</Label><Input type="number" min="0" step="any" value={rcEdit.amount} onChange={(e) => setRcEdit({ ...rcEdit, amount: e.target.value })} placeholder="e.g. 25000" /></div>
+              <div><Label>Amount paid (₹)</Label><Input type="number" min="0" step="any" value={rcEdit.amount} onChange={(e) => setRcEdit({ ...rcEdit, amount: e.target.value })} placeholder="e.g. 25000" /></div>
               <div><Label>Payment mode</Label><Select className="w-full" value={rcEdit.payment_mode ?? ""} onChange={(e) => setRcEdit({ ...rcEdit, payment_mode: e.target.value || null })}>
                 <option value="">—</option>{["Card", "UPI", "Net banking", "Bank transfer", "Wallet adjustment", "Other"].map((m) => <option key={m}>{m}</option>)}</Select></div>
               <div className="col-span-2"><Label>Reference / invoice no.</Label><Input value={rcEdit.reference ?? ""} onChange={(e) => setRcEdit({ ...rcEdit, reference: e.target.value })} /></div>
@@ -253,10 +250,10 @@ export default function AdSpendPage() {
         {wEdit && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>GST on ad spend (%)</Label><Input type="number" step="any" value={wEdit.gst_rate} onChange={(e) => setWEdit({ ...wEdit, gst_rate: e.target.value })} /></div>
+              <div><Label>GST added to spend in the wallet (%)</Label><Input type="number" step="any" value={wEdit.gst_rate} onChange={(e) => setWEdit({ ...wEdit, gst_rate: e.target.value })} /></div>
               <div><Label>Wallet balance before {data?.data_from ? monthLabel(data.data_from) : "first month"} (₹)</Label><Input type="number" step="any" value={wEdit.opening_balance} onChange={(e) => setWEdit({ ...wEdit, opening_balance: e.target.value })} /></div>
             </div>
-            <p className="text-xs text-muted-foreground">18% is the usual GST on digital advertising in India — change it if your invoices differ.</p>
+            <p className="text-xs text-muted-foreground">Used only for the wallet balance: recharges include GST, report spend does not. Set 0 if this platform's wallet is charged without GST.</p>
             <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setWEdit(null)}>Cancel</Button><Button onClick={saveWallet}>Save</Button></div>
           </div>
         )}
