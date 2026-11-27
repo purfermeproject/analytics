@@ -13,6 +13,7 @@ const REPORTS = [
   ["platform", "Platform performance"], ["monthly", "Monthly business performance"], ["weekly", "Weekly performance"], ["daily", "Daily performance"],
   ["product", "Product performance"], ["campaign", "Campaign performance"], ["advertising", "Advertising performance"],
   ["profitability", "Profitability"], ["inventory", "Inventory"], ["import_history", "Import history"],
+  ["master_advertising", "Standardised advertising data — all platforms, one format"], ["master_sales", "Standardised sales data — all platforms, one format"],
 ] as const;
 
 export default function ReportsPage() {

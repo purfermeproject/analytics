@@ -30,6 +30,8 @@ REPORTS = {
     "profitability": ("Profitability", lambda ctx, f, db: R.profitability_table(ctx, f)),
     "inventory": ("Inventory", lambda ctx, f, db: R.inventory_table(ctx, f)),
     "import_history": ("Import history", lambda ctx, f, db: R.import_history(db)),
+    "master_advertising": ("Standardised advertising data (all platforms)", lambda ctx, f, db: R.master_ads(db, 500_000, f.start, f.end)),
+    "master_sales": ("Standardised sales data (all platforms)", lambda ctx, f, db: R.master_sales(db, 500_000, f.start, f.end)),
 }
 
 

@@ -151,22 +151,26 @@ def inventory_table(ctx: A.Ctx, f: Filters) -> Table:
     return cols, rows
 
 
-def master_sales(db: Session, limit: int) -> Table:
+def master_sales(db: Session, limit: int, start: date | None = None, end: date | None = None) -> Table:
     cols = ["Date", "Period start", "Period end", "Platform", "Source", "Granularity", "Order ID", "SKU", "Product ref", "Product ID",
             "Gross sales", "Discounts", "Refunds", "Net sales", "Taxes", "Orders", "Units", "Returned", "Cancelled", "City", "State",
             "Source report"]
     q = select(SalesPerformance).order_by(SalesPerformance.period_start.desc(), SalesPerformance.id.desc()).limit(limit)
+    if start and end:
+        q = q.where(SalesPerformance.period_start >= start, SalesPerformance.period_end <= end)
     rows = [[s.date.isoformat(), s.period_start.isoformat(), s.period_end.isoformat(), s.platform, s.source_platform, s.granularity,
              s.order_id, s.sku, s.product_ref, s.product_id, s.gross_sales, s.discounts, s.refunds, s.net_sales, s.taxes, s.orders,
              s.units_sold, s.returned_units, s.cancelled_units, s.city, s.state, s.source_report] for s in db.scalars(q)]
     return cols, rows
 
 
-def master_ads(db: Session, limit: int) -> Table:
+def master_ads(db: Session, limit: int, start: date | None = None, end: date | None = None) -> Table:
     cols = ["Date", "Period start", "Period end", "Ad platform", "Granularity", "Account", "Campaign ID", "Campaign", "Ad group",
             "Ad", "Keyword", "Search term", "Product ref", "Impressions", "Clicks", "Spend", "Attributed orders", "Attributed revenue",
             "Attribution window", "Source report"]
     q = select(AdPerformance).order_by(AdPerformance.period_start.desc(), AdPerformance.id.desc()).limit(limit)
+    if start and end:
+        q = q.where(AdPerformance.period_start >= start, AdPerformance.period_end <= end)
     rows = [[a.date.isoformat(), a.period_start.isoformat(), a.period_end.isoformat(), a.ad_platform, a.granularity, a.account_id,
              a.campaign_id, a.campaign_name, a.ad_group_name, a.ad_name, a.keyword, a.search_term, a.product_ref, a.impressions,
              a.clicks, a.spend, a.attributed_orders, a.attributed_revenue, a.attribution_window, a.source_report] for a in db.scalars(q)]
