@@ -108,3 +108,15 @@ Never put `DATABASE_URL`, `APP_SECRET_KEY` or `ADMIN_PASSWORD` in the website pr
 - **Updates**: pushes to the deployed branch redeploy Render and Vercel automatically (Option B: `git pull` and the
   `docker compose … up -d --build` command again). Database changes are applied automatically on start.
 - Keep `DATABASE_URL`, `APP_SECRET_KEY` and `ADMIN_PASSWORD` secret — never put them in Vercel or in the code.
+
+## Moving existing data into the hosted database
+
+Data you entered while running the app on your computer (recharges, wallets, imports) can be copied into any
+database without deleting or overwriting anything already there. Running it twice copies nothing twice.
+
+```bash
+cd backend
+# check first (writes nothing), then copy
+DATABASE_URL="<target database connection string>" python scripts/copy_old_data.py data/purferme.db --check
+DATABASE_URL="<target database connection string>" python scripts/copy_old_data.py data/purferme.db --files storage
+```
