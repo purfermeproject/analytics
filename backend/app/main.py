@@ -36,6 +36,27 @@ def ensure_bootstrapped() -> None:
             _booted = True
 
 
+def add_missing_sqlite_columns(engine) -> list[str]:
+    """create_all never alters existing tables; add columns introduced by newer versions (keeps all data)."""
+    from sqlalchemy import inspect, text
+
+    added = []
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have or col.primary_key:
+                    continue
+                ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(engine.dialect)}'
+                conn.execute(text(ddl))
+                added.append(f"{table.name}.{col.name}")
+                log.info("added column %s.%s", table.name, col.name)
+    return added
+
+
 def bootstrap() -> None:
     s = get_settings()
     engine = get_engine()
@@ -45,6 +66,8 @@ def bootstrap() -> None:
             log.info("migration applied: %s", name)
     if s.auto_create_tables:
         Base.metadata.create_all(engine)
+        if engine.dialect.name == "sqlite":
+            add_missing_sqlite_columns(engine)
     with SessionLocal() as db:
         seed_templates(db)
         if s.auth_mode == "local" and s.admin_email and s.admin_password:
@@ -84,9 +107,21 @@ def create_app() -> FastAPI:
                        allow_methods=["*"], allow_headers=["*"], expose_headers=["Content-Disposition"])
     @app.middleware("http")
     async def _boot(request, call_next):
-        if not _booted:
-            await run_in_threadpool(ensure_bootstrapped)
-        return await call_next(request)
+        try:
+            if not _booted:
+                await run_in_threadpool(ensure_bootstrapped)
+            return await call_next(request)
+        except Exception as exc:  # return a readable error the browser can show (with CORS headers)
+            log.exception("Unhandled error on %s", request.url.path)
+            from fastapi.responses import JSONResponse
+            resp = JSONResponse({"detail": f"Server error: {type(exc).__name__}: {str(exc).splitlines()[0][:300]}"},
+                                status_code=500)
+            origin = request.headers.get("origin")
+            if origin and (origin in s.cors_origin_list or "*" in s.cors_origin_list):
+                resp.headers["Access-Control-Allow-Origin"] = origin
+                resp.headers["Access-Control-Allow-Credentials"] = "true"
+                resp.headers["Vary"] = "Origin"
+            return resp
 
     for r in (login, analytics, ad_spend, imports, products, templates, settings, exports):
         app.include_router(r.router)

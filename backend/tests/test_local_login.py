@@ -58,3 +58,24 @@ def test_password_hashing():
     hsh = hash_password("Secret-123x")
     assert hsh.startswith("scrypt$") and verify_password("Secret-123x", hsh) and not verify_password("Secret-123y", hsh)
     assert not verify_password("x", None)
+
+
+def test_old_sqlite_database_gets_new_columns(tmp_path):
+    import sqlite3
+    from sqlalchemy import create_engine, inspect
+    from app.db import Base
+    from app.main import add_missing_sqlite_columns
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    eng = create_engine(url)
+    Base.metadata.create_all(eng)
+    eng.dispose()
+    con = sqlite3.connect(tmp_path / "old.db")
+    con.execute("INSERT INTO app_users (id, email, role, is_active, created_at, updated_at) "
+                "VALUES ('x', 'a@b.c', 'admin', 1, '2026-01-01', '2026-01-01')")
+    con.execute("ALTER TABLE app_users DROP COLUMN password_hash")
+    con.commit(); con.close()
+    eng = create_engine(url)
+    assert "app_users.password_hash" in add_missing_sqlite_columns(eng)
+    assert "password_hash" in {c["name"] for c in inspect(eng).get_columns("app_users")}
+    with eng.connect() as c:
+        assert c.exec_driver_sql("SELECT email FROM app_users").scalar() == "a@b.c"
