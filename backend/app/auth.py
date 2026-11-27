@@ -121,6 +121,17 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> Current
     header = request.headers.get("authorization", "")
     if not header.lower().startswith("bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
+    if s.auth_mode == "local":
+        from .passwords import read_token
+        try:
+            claims = read_token(header.split(" ", 1)[1])
+        except jwt.PyJWTError as exc:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired — please sign in again") from exc
+        user = db.get(AppUser, uuid.UUID(claims["sub"]))
+        if user is None or not user.is_active or not user.password_hash:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not found or disabled")
+        _upsert_user(db, user.id, user.email, user.full_name, user.role)  # updates last-seen
+        return CurrentUser(user.id, user.email, user.role, user.full_name)
     claims = verify_supabase_token(header.split(" ", 1)[1])
     email = (claims.get("email") or "").lower()
     if not claims.get("sub") or not email:

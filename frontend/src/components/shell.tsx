@@ -9,7 +9,7 @@ import { useTheme } from "next-themes";
 import * as React from "react";
 import { useApi } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
-import { authEnabled, supabase } from "@/lib/supabase";
+import { authEnabled, authMode, localToken, setLocalToken, signOut, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "./filter-bar";
 
@@ -37,7 +37,7 @@ export const NAV = [
   { href: "/imports", label: "Import History", icon: History, perm: "view_imports", simple: true },
   { href: "/product-master", label: "Product Master", icon: BarChart3, perm: "view_products" },
   { href: "/data-mapping", label: "Data Mapping", icon: Wand2, perm: "view_imports" },
-  { href: "/settings", label: "Settings", icon: Settings, perm: "view_overview" },
+  { href: "/settings", label: "Settings", icon: Settings, perm: "view_overview", simple: true },
 ];
 
 function ThemeToggle() {
@@ -114,6 +114,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     if (!authEnabled || isLogin) return;
+    if (authMode === "local") {
+      if (!localToken()) router.replace("/login");
+      else setSessionChecked(true);
+      return;
+    }
     supabase()!.auth.getSession().then(({ data }) => {
       if (!data.session) router.replace("/login");
       else setSessionChecked(true);
@@ -121,6 +126,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [isLogin, router]);
 
   const { data: me, error } = useApi<Me>(!isLogin && sessionChecked ? "/api/me" : null);
+  React.useEffect(() => {
+    if (authEnabled && (error as any)?.status === 401) { if (authMode === "local") setLocalToken(null); router.replace("/login"); }
+  }, [error, router]);
   if (isLogin) return <>{children}</>;
   const page = NAV.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)));
 
@@ -136,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {me && <span className="hidden text-xs text-muted-foreground sm:inline">{me.email} · <span className="capitalize">{me.role}</span></span>}
               <ThemeToggle />
               {authEnabled && (
-                <button aria-label="Sign out" className="rounded-md p-2 hover:bg-accent" onClick={async () => { await supabase()!.auth.signOut(); router.replace("/login"); }}>
+                <button aria-label="Sign out" className="rounded-md p-2 hover:bg-accent" onClick={async () => { await signOut(); router.replace("/login"); }}>
                   <LogOut className="size-4" />
                 </button>
               )}

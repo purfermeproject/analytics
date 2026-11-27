@@ -32,6 +32,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -74,6 +75,7 @@ class AppUser(TimestampMixin, Base):
     full_name: Mapped[str | None] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(20), default="management", nullable=False)  # admin|marketing|operations|management
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(300))  # built-in login only (scrypt)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -430,6 +432,18 @@ class Recharge(TimestampMixin, Base):
     reference: Mapped[str | None] = mapped_column(String(200))
     notes: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[str | None] = mapped_column(String(320))
+
+
+# --------------------------------------------------------------------------- file storage in PostgreSQL
+class StoredFile(Base):
+    """Original uploaded reports when STORAGE_BACKEND=database (no separate file storage needed)."""
+
+    __tablename__ = "stored_files"
+    path: Mapped[str] = mapped_column(String(600), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream", nullable=False)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 # --------------------------------------------------------------------------- Google Sheets

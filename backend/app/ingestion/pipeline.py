@@ -242,18 +242,21 @@ def process_upload(db: Session, filename: str, data: bytes, user_email: str | No
     storage = get_storage()
     prefix = _storage_prefix(batch.id)
     batch.storage_path = storage.put(f"{prefix}/original/{batch.original_filename}", data)
-    db.add(batch)
     try:
         extracted = extract_upload(filename, data)
     except UnsafeArchiveError as exc:
         batch.status, batch.error = "rejected", str(exc)
+        db.add(batch)
         db.commit()
         return batch
     batch.details = {"ignored": extracted.ignored, "files": len(extracted.files)}
+    # store every original file before writing import rows (keeps storage and DB writes separate)
+    paths = {f.archive_path: storage.put(f"{prefix}/files/{f.checksum}{f.extension}", f.data) for f in extracted.files}
+    db.add(batch)
     templates = active_templates(db)
     keywords = platform_keywords()
     for f in extracted.files:
-        path = storage.put(f"{prefix}/files/{f.checksum}{f.extension}", f.data)
+        path = paths[f.archive_path]
         try:
             sheets = read_tables(f)
         except (ReadError, UnsafeArchiveError) as exc:

@@ -73,6 +73,43 @@ class SupabaseStorage(StorageBackend):
         r.raise_for_status()
 
 
+class DatabaseStorage(StorageBackend):
+    """Stores files in the stored_files table of the application database."""
+
+    def put(self, path: str, data: bytes, content_type: str = "application/octet-stream") -> str:
+        from .db import SessionLocal
+        from .models import StoredFile
+
+        with SessionLocal() as db:
+            row = db.get(StoredFile, path)
+            if row is None:
+                db.add(StoredFile(path=path, data=data, content_type=content_type, size=len(data)))
+            else:
+                row.data, row.content_type, row.size = data, content_type, len(data)
+            db.commit()
+        return path
+
+    def get(self, path: str) -> bytes:
+        from .db import SessionLocal
+        from .models import StoredFile
+
+        with SessionLocal() as db:
+            row = db.get(StoredFile, path)
+            if row is None:
+                raise FileNotFoundError(path)
+            return bytes(row.data)
+
+    def delete(self, path: str) -> None:
+        from .db import SessionLocal
+        from .models import StoredFile
+
+        with SessionLocal() as db:
+            row = db.get(StoredFile, path)
+            if row is not None:
+                db.delete(row)
+                db.commit()
+
+
 _storage: StorageBackend | None = None
 
 
@@ -80,7 +117,9 @@ def get_storage(settings: Settings | None = None) -> StorageBackend:
     global _storage
     if _storage is None:
         s = settings or get_settings()
-        if s.storage_backend == "supabase":
+        if s.storage_backend == "database":
+            _storage = DatabaseStorage()
+        elif s.storage_backend == "supabase":
             if not (s.supabase_url and s.supabase_service_role_key):
                 raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for Supabase storage")
             _storage = SupabaseStorage(s.supabase_url, s.supabase_service_role_key, s.supabase_storage_bucket)

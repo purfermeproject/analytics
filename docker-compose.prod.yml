@@ -1,0 +1,53 @@
+# Production on one server: PostgreSQL + API + website.  Usage:
+#   cp .env.production.example .env   (edit it)
+#   docker compose -f docker-compose.prod.yml up -d --build
+# For a domain with HTTPS, run a reverse proxy (e.g. Caddy) in front:
+#   your-domain.com      -> localhost:3000   (website)
+#   api.your-domain.com  -> localhost:8000   (backend)
+# and set PUBLIC_API_URL / PUBLIC_SITE_URL in .env to those https URLs.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: purferme
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: purferme
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U purferme -d purferme"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile.prod }
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://purferme:${DB_PASSWORD}@db:5432/purferme
+      AUTH_MODE: local
+      STORAGE_BACKEND: database
+      RUN_MIGRATIONS: "true"
+      AUTO_CREATE_TABLES: "false"
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?set APP_SECRET_KEY in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      CUSTOMER_HASH_SALT: ${APP_SECRET_KEY}
+      CORS_ORIGINS: ${PUBLIC_SITE_URL:-http://localhost:3000}
+      SHEETS_AUTO_SYNC: "false"
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_AUTH_MODE: local
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:

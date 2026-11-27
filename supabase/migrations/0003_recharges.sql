@@ -1,3 +1,4 @@
+-- supabase-only (skipped automatically on plain PostgreSQL; RLS protects the Supabase Data API)
 -- Upgrade for databases created before the recharges table existed.
 -- (Fresh installs already get the table from 0001 and RLS from 0002; every statement here is idempotent.)
 BEGIN;

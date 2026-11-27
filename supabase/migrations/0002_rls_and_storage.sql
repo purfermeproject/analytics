@@ -1,3 +1,4 @@
+-- supabase-only (skipped automatically on plain PostgreSQL; RLS protects the Supabase Data API)
 -- Pur' Ferme Analytics — row-level security, helper functions and storage bucket.
 --
 -- The FastAPI backend connects with the database owner role and enforces
@@ -39,7 +40,7 @@ BEGIN
     'app_settings','app_users','audit_logs','platform_accounts','campaign_channel_rules','performance_targets',
     'products','product_identifiers','bundle_components','report_templates','upload_batches','imports','import_errors',
     'record_changes','ad_performance','sales_performance','inventory_snapshots','financial_transactions','sheet_sync_runs',
-    'recharges']
+    'recharges','stored_files']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON %I FROM anon, authenticated', t);

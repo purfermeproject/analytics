@@ -10,19 +10,21 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Notice, Tabs } from "@/components/ui/misc";
 import { del, post, put, useApi } from "@/lib/api";
+import { authMode } from "@/lib/supabase";
 import { fmtDateTime } from "@/lib/utils";
 
-const TABS = [{ key: "rules", label: "Financial & inventory rules" }, { key: "channels", label: "Campaign → channel" }, { key: "targets", label: "Performance targets" },
+const TABS = [{ key: "password", label: "My password" }, { key: "rules", label: "Financial & inventory rules" }, { key: "channels", label: "Campaign → channel" }, { key: "targets", label: "Performance targets" },
   { key: "sheets", label: "Google Sheets" }, { key: "users", label: "Users & roles" }, { key: "audit", label: "Audit log" }, { key: "data", label: "Data retention" }] as const;
 
 export default function SettingsPage() {
-  const [tab, setTab] = useState<string>("rules");
+  const [tab, setTab] = useState<string>(authMode === "local" ? "password" : "rules");
   useEffect(() => { const h = window.location.hash.slice(1); if (TABS.some((t) => t.key === h)) setTab(h); }, []);
   const can = useCan();
   return (
     <div className="space-y-4">
-      <Tabs value={tab} onChange={(t) => { setTab(t); history.replaceState(null, "", `#${t}`); }} items={TABS.filter((t) => !["users", "audit"].includes(t.key) || can("manage_users")) as any} />
+      <Tabs value={tab} onChange={(t) => { setTab(t); history.replaceState(null, "", `#${t}`); }} items={TABS.filter((t) => (!["users", "audit"].includes(t.key) || can("manage_users")) && (t.key !== "password" || authMode === "local")) as any} />
       {!can("manage_settings") && <Notice>Read-only: only administrators can change settings.</Notice>}
+      {tab === "password" && <MyPassword />}
       {tab === "rules" && <Rules />}
       {tab === "channels" && <ChannelRules />}
       {tab === "targets" && <Targets />}
@@ -182,15 +184,48 @@ function Sheets() {
 
 function Users() {
   const { data, mutate } = useApi<any>("/api/users");
+  const [nu, setNu] = useState({ email: "", full_name: "", role: "management" });
+  const [shown, setShown] = useState<{ email: string; temporary_password: string } | null>(null);
   const upd = async (id: string, body: any) => { try { await put(`/api/users/${id}`, body); mutate(); toast.success("User updated"); } catch (e: any) { toast.error(e.message); } };
+  const add = async () => { try { const r: any = await post("/api/users", nu); setShown(r); setNu({ email: "", full_name: "", role: "management" }); mutate(); } catch (e: any) { toast.error(e.message); } };
+  const reset = async (id: string) => { if (!confirm("Create a new temporary password for this user?")) return; try { setShown(await post(`/api/users/${id}/reset-password`)); } catch (e: any) { toast.error(e.message); } };
   return (
-    <ChartCard title="Users" description="Users appear after their first sign-in (Supabase Auth). Administrator: everything · Marketing: advertising & uploads · Operations: sales, products, inventory & uploads · Management: read-only dashboards and reports.">
-      <DataTable rows={data?.items} rowKey={(u) => u.id} columns={[
-        { key: "email", label: "Email" }, { key: "full_name", label: "Name" },
-        { key: "role", label: "Role", render: (u) => <Select className="h-8 text-xs" value={u.role} onChange={(e) => upd(u.id, { role: e.target.value })}>{data.roles.map((r: string) => <option key={r}>{r}</option>)}</Select> },
-        { key: "is_active", label: "Active", render: (u) => <input type="checkbox" checked={u.is_active} onChange={(e) => upd(u.id, { is_active: e.target.checked })} aria-label="Active" /> },
-        { key: "last_seen_at", label: "Last seen", render: (u) => fmtDateTime(u.last_seen_at) },
-      ]} />
+    <div className="space-y-4">
+      {authMode === "local" && (
+        <ChartCard title="Add a user" description="They sign in with their email and the temporary password shown once, then change it in Settings → My password.">
+          <div className="flex flex-wrap items-end gap-2">
+            <div><Label>Email</Label><Input type="email" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></div>
+            <div><Label>Name</Label><Input value={nu.full_name} onChange={(e) => setNu({ ...nu, full_name: e.target.value })} /></div>
+            <div><Label>Role</Label><Select value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>{(data?.roles ?? []).map((r: string) => <option key={r}>{r}</option>)}</Select></div>
+            <Button onClick={add} disabled={!nu.email.includes("@")}>Add user</Button>
+          </div>
+          {shown && <Notice className="mt-3"><p>Temporary password for <b>{shown.email}</b>: <code className="rounded bg-muted px-1.5 py-0.5 text-sm">{shown.temporary_password}</code></p><p>Copy it now — it is not shown again.</p></Notice>}
+        </ChartCard>
+      )}
+      <ChartCard title="Users" description="Administrator: everything · Marketing: advertising, recharges & uploads · Operations: sales, products, inventory & uploads · Management: read-only dashboards and reports.">
+        <DataTable rows={data?.items} rowKey={(u) => u.id} columns={[
+          { key: "email", label: "Email" }, { key: "full_name", label: "Name" },
+          { key: "role", label: "Role", render: (u) => <Select className="h-8 text-xs" value={u.role} onChange={(e) => upd(u.id, { role: e.target.value })}>{data.roles.map((r: string) => <option key={r}>{r}</option>)}</Select> },
+          { key: "is_active", label: "Active", render: (u) => <input type="checkbox" checked={u.is_active} onChange={(e) => upd(u.id, { is_active: e.target.checked })} aria-label="Active" /> },
+          { key: "last_seen_at", label: "Last seen", render: (u) => fmtDateTime(u.last_seen_at) },
+          ...(authMode === "local" ? [{ key: "reset", label: "", render: (u: any) => <Button size="sm" variant="outline" onClick={() => reset(u.id)}>Reset password</Button> }] : []),
+        ]} />
+      </ChartCard>
+    </div>
+  );
+}
+
+function MyPassword() {
+  const [cur, setCur] = useState("");
+  const [nw, setNw] = useState("");
+  const save = async () => { try { await post("/api/auth/change-password", { current_password: cur, new_password: nw }); toast.success("Password changed"); setCur(""); setNw(""); } catch (e: any) { toast.error(e.message); } };
+  return (
+    <ChartCard title="Change my password" description="At least 10 characters with upper- and lower-case letters and a number.">
+      <div className="flex flex-wrap items-end gap-2">
+        <div><Label>Current password</Label><Input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></div>
+        <div><Label>New password</Label><Input type="password" autoComplete="new-password" value={nw} onChange={(e) => setNw(e.target.value)} /></div>
+        <Button onClick={save} disabled={!cur || !nw}>Change password</Button>
+      </div>
     </ChartCard>
   );
 }
