@@ -31,4 +31,4 @@ backend/storage/
 .DS_Store
 
 # Generated business reports (contain company data)
-exports/
+/exports/
