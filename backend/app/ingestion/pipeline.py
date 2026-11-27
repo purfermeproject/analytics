@@ -469,6 +469,30 @@ def commit_import(db: Session, imp: ImportRecord, *, force_duplicate: bool = Fal
     return imp
 
 
+def reidentify_import(db: Session, imp: ImportRecord) -> ImportRecord:
+    """Retry report identification for an upload that was not recognised (e.g. uploaded
+    before a template for its format existed). Stays 'needs_mapping' if still unknown."""
+    if imp.status not in ("needs_mapping", "needs_period", "needs_review"):
+        raise PipelineError(f"Report is not waiting for identification (status: {imp.status})")
+    sheet = load_sheet(imp)
+    templates = active_templates(db)
+    ident = identify_sheet(sheet, [t for _, t in templates], platform_keywords())
+    if ident.best is None:
+        build_preview(db, imp, sheet)
+        db.commit()
+        return imp
+    row = next(r for r, t in templates if t.key == ident.best.template.key)
+    if imp.template_id != row.id:
+        imp.template_id, imp.report_type = row.id, row.key
+        imp.source_platform, imp.dataset, imp.granularity = row.source_platform, row.dataset, row.granularity
+        imp.header_row, imp.column_overrides = ident.best.header_row, None
+    imp.confidence = ident.confidence
+    alternatives = [{"template_key": c.template.key, "name": c.template.name, "score": c.score, "reasons": c.reasons} for c in ident.candidates]
+    build_preview(db, imp, sheet, identification={"ambiguous": ident.ambiguous, "alternatives": alternatives})
+    db.commit()
+    return imp
+
+
 def reprocess_import(db: Session, imp: ImportRecord) -> ImportRecord:
     """Re-read an already imported file with the current template and processor rules and
     upsert the result (e.g. after a mapping fix). Changes are audited under the same import,

@@ -48,3 +48,18 @@ def test_download_date_name_needs_month(client):
     assert imp["status"] == "needs_period"  # never guesses the month from the download date
     r = client.post(f"/api/imports/{imp['id']}/period", json={"start": "2026-09-01", "end": "2026-09-30"}).json()
     assert r["status"] == "ready" and r["preview"]["date_range"] == ["2026-09-01", "2026-09-30"]
+
+
+def test_reprocess_recognises_files_uploaded_before_template_existed(client, db):
+    from app.models import ReportTemplate
+    t = db.query(ReportTemplate).filter_by(key="amazon_ads_campaign_manager_export").one()
+    t.is_active = False  # simulate the older app version without this format
+    db.commit()
+    imp = upload(client, "Amazon_Ads_Sept_2026.csv", DATA)["imports"][0]
+    assert imp["status"] == "needs_mapping"
+    t.is_active = True
+    db.commit()
+    res = client.post("/api/imports/reprocess", json={}).json()["results"]
+    r = next(x for x in res if x["id"] == imp["id"])
+    assert r["status"] == "ready" and r["recognised_as"].startswith("Amazon Ads")
+    assert client.get(f"/api/imports/{imp['id']}").json()["preview"]["date_range"] == ["2026-09-01", "2026-09-30"]

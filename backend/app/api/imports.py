@@ -185,18 +185,24 @@ class ReprocessBody(BaseModel):
 def reprocess(body: ReprocessBody, request: Request, background: BackgroundTasks, db: Session = Depends(get_db),
               user: CurrentUser = Depends(require("commit_import"))):
     """Re-read imported reports with the latest mapping rules (fills values added by later fixes)."""
+    waiting = ("needs_mapping", "needs_period", "needs_review")
     if body.ids:
         imps = [_get(db, i) for i in body.ids]
     else:
-        q = select(ImportRecord).where(ImportRecord.status.in_(P.COMMITTED_STATUSES))
+        q = select(ImportRecord).where(ImportRecord.status.in_((*P.COMMITTED_STATUSES, *waiting)))
         if body.platform:
             q = q.where(ImportRecord.source_platform == body.platform)
         imps = list(db.scalars(q.order_by(ImportRecord.uploaded_at)))
     out = []
     for imp in imps:
         try:
-            imp = P.reprocess_import(db, imp)
-            out.append({"id": str(imp.id), "file": imp.file_name, "status": imp.status, "updated": imp.updated_records, "inserted": imp.inserted_records})
+            if imp.status in waiting:
+                imp = P.reidentify_import(db, imp)
+                out.append({"id": str(imp.id), "file": imp.file_name, "status": imp.status, "recognised_as": (imp.preview or {}).get("template_name"),
+                            "updated": 0, "inserted": 0})
+            else:
+                imp = P.reprocess_import(db, imp)
+                out.append({"id": str(imp.id), "file": imp.file_name, "status": imp.status, "updated": imp.updated_records, "inserted": imp.inserted_records})
         except P.PipelineError as exc:
             out.append({"id": str(imp.id), "file": imp.file_name, "status": "error", "error": str(exc)})
     audit(db, user, "import_reprocess", "import", None, {"count": len(out)}, request)

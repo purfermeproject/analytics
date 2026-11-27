@@ -29,13 +29,14 @@ export default function ImportsPage() {
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   const reprocess = async () => {
-    if (!confirm("Re-read all imported reports with the latest rules? Existing values are updated; nothing is duplicated.")) return;
+    if (!confirm("Re-read reports with the latest rules? Imported reports are updated (nothing is duplicated) and unrecognised reports are checked again.")) return;
     setBusy(true);
     try {
       const r: any = await post("/api/imports/reprocess", {});
       const ok = r.results.filter((x: any) => x.status !== "error");
       const changed = ok.reduce((a: number, x: any) => a + (x.updated || 0) + (x.inserted || 0), 0);
-      toast.success(`${ok.length} report(s) re-processed · ${changed} row(s) updated`);
+      const recognised = ok.filter((x: any) => x.recognised_as && x.status !== "needs_mapping").length;
+      toast.success(`${ok.length} report(s) re-processed · ${changed} row(s) updated${recognised ? ` · ${recognised} newly recognised — click “Import all ready reports”` : ""}`);
       const bad = r.results.filter((x: any) => x.status === "error");
       if (bad.length) toast.error(`${bad.length} could not be re-processed: ${bad[0].file} — ${bad[0].error}`);
       mutate();
