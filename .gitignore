@@ -29,3 +29,6 @@ backend/storage/
 *.sqlite3
 
 .DS_Store
+
+# Generated business reports (contain company data)
+exports/
