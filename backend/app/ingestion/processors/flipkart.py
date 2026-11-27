@@ -26,7 +26,11 @@ class FlipkartSellerProcessor(BaseProcessor):
         type text — confirm against an original report.)"""
         if ctx.template.dataset != "sales_performance" or ctx.template.key == "flipkart_seller_returns_report":
             return records
-        for rec in records:
+        for rec, raw in zip(records, raw_rows):
+            # GST = IGST (inter-state) + CGST + SGST/UTGST (intra-state); the template alone maps only one of them
+            parts = [raw.get(k) for k in ("igst amount", "cgst amount", "sgst amount or utgst as applicable")]
+            if any(v not in (None, "") for v in parts):
+                rec["taxes"] = round(sum(float(str(v).replace(",", "")) for v in parts if v not in (None, "")), 2)
             status = str(rec.get("order_status") or "").lower()
             if "return" in status or "rto" in status:
                 rec["returned_units"], rec["units_sold"] = rec.get("units_sold"), 0.0
