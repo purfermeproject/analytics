@@ -155,6 +155,10 @@ def create_app() -> FastAPI:
     for r in (login, analytics, ad_spend, imports, products, templates, settings, exports):
         app.include_router(r.router)
 
+    @app.get("/", include_in_schema=False)
+    def root():
+        return {"app": s.app_name, "message": "Backend is running. Status: /api/health"}
+
     @app.get("/api/health")
     def health():
         """Readable status for whoever is setting up hosting (no secrets are shown)."""
