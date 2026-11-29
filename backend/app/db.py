@@ -26,6 +26,9 @@ def _make_engine(url: str) -> Engine:
         if path and path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         kwargs["connect_args"] = {"check_same_thread": False}
+    if url.startswith("postgresql+psycopg") and "-pooler" in url:
+        # Neon's connection pooler (PgBouncer, transaction mode): don't use server-side prepared statements
+        kwargs["connect_args"] = {"prepare_threshold": None}
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")

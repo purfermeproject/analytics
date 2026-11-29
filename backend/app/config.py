@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     environment: str = Field("development", description="development | test | production")
 
     # Database. Supabase: postgresql+psycopg://postgres:<pw>@db.<ref>.supabase.co:5432/postgres
-    database_url: str = f"sqlite:///{BACKEND_DIR / 'data' / 'purferme.db'}"
+    database_url: str = ""  # empty -> POSTGRES_URL / *_DATABASE_URL from the host, else local SQLite file
     # Create tables from the ORM metadata on startup (dev/SQLite only; use migrations on Postgres).
     auto_create_tables: bool = True
     # Apply SQL migrations from backend/migrations on startup (plain PostgreSQL hosting)
@@ -67,6 +67,22 @@ class Settings(BaseSettings):
     default_timezone: str = "Asia/Kolkata"
     default_currency: str = "INR"
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _fallback(cls, v):
+        """Hosting integrations name the variable differently (Vercel/Neon: POSTGRES_URL or a custom prefix)."""
+        if v:
+            return v
+        import os
+        for name in ("POSTGRES_URL", "NEON_DATABASE_URL"):
+            if os.environ.get(name):
+                return os.environ[name]
+        for name, val in sorted(os.environ.items()):
+            if val and (name.endswith("_DATABASE_URL") or name.endswith("_POSTGRES_URL")) and "UNPOOLED" not in name \
+                    and val.startswith(("postgres://", "postgresql://")):
+                return val
+        return f"sqlite:///{BACKEND_DIR / 'data' / 'purferme.db'}"
+
     @field_validator("database_url")
     @classmethod
     def _driver(cls, v: str) -> str:
@@ -83,6 +99,27 @@ class Settings(BaseSettings):
     @property
     def admin_email_list(self) -> list[str]:
         return [e.strip().lower() for e in self.admin_emails.split(",") if e.strip()]
+
+
+def config_problems(s: "Settings") -> list[str]:
+    """Settings that would stop a hosted (serverless) deployment from working, in plain words."""
+    import os
+    hosted = bool(os.environ.get("VERCEL")) or s.environment == "production"
+    out = []
+    if hosted and s.database_url.startswith("sqlite"):
+        out.append("DATABASE_URL is not set. In Vercel: backend project → Storage → create/connect a Neon "
+                   "database (it adds DATABASE_URL), then redeploy.")
+    if hosted and s.storage_backend == "local":
+        out.append("STORAGE_BACKEND must be 'database' on Vercel (the server's disk is read-only).")
+    if s.auth_mode == "local" and not (s.app_secret_key and len(s.app_secret_key) >= 32):
+        out.append("APP_SECRET_KEY is missing or shorter than 32 characters.")
+    if hosted and s.auth_mode == "dev":
+        out.append("AUTH_MODE must be 'local' (built-in login) when hosted.")
+    if s.auth_mode == "local" and not s.admin_email:
+        out.append("ADMIN_EMAIL is not set (your first login).")
+    if s.auth_mode == "local" and not s.admin_password:
+        out.append("ADMIN_PASSWORD is not set (your first password).")
+    return out
 
 
 @lru_cache
