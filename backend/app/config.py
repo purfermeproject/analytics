@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     @classmethod
     def _driver(cls, v: str) -> str:
         """Accept provider URLs as given (postgres:// or postgresql://) and use the psycopg 3 driver."""
+        v = v.strip()
+        if v.startswith("psql "):  # copied as a psql command: psql 'postgresql://…'
+            v = v[5:].strip()
+        v = v.strip("'\"")
         for prefix in ("postgres://", "postgresql://"):
             if v.startswith(prefix):
                 return "postgresql+psycopg://" + v[len(prefix):]
@@ -107,8 +111,13 @@ def config_problems(s: "Settings") -> list[str]:
     hosted = bool(os.environ.get("VERCEL")) or s.environment == "production"
     out = []
     if hosted and s.database_url.startswith("sqlite"):
-        out.append("DATABASE_URL is not set. In Vercel: backend project → Storage → create/connect a Neon "
-                   "database (it adds DATABASE_URL), then redeploy.")
+        seen = sorted(n for n in os.environ if any(k in n.upper() for k in ("DATABASE", "POSTGRES", "NEON", "PGHOST")))
+        out.append("DATABASE_URL is not set for this deployment. Add it in THIS Vercel project → Settings → Environment "
+                   "Variables (tick Production), then Redeploy. "
+                   + (f"Database-related variable names this deployment can see: {', '.join(seen)}." if seen
+                      else "This deployment sees no database-related variables at all."))
+    elif hosted and not s.database_url.startswith(("postgresql", "sqlite")):
+        out.append("DATABASE_URL does not look like a PostgreSQL connection string (it should start with postgresql://).")
     if hosted and s.storage_backend == "local":
         out.append("STORAGE_BACKEND must be 'database' on Vercel (the server's disk is read-only).")
     if s.auth_mode == "local" and not (s.app_secret_key and len(s.app_secret_key) >= 32):
