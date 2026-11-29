@@ -201,6 +201,7 @@ def reprocess(body: ReprocessBody, request: Request, background: BackgroundTasks
         if body.platform:
             q = q.where(ImportRecord.source_platform == body.platform)
         imps = list(db.scalars(q.order_by(ImportRecord.uploaded_at)))
+    imps = [i for i in imps if i.report_type != "ad_spend_tracker"]  # typed tracker data has no report to re-read
     out = []
     for imp in imps:
         try:

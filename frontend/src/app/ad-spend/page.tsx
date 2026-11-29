@@ -1,6 +1,6 @@
 "use client";
-import { Download, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Download, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BarSeriesChart } from "@/components/charts";
 import { DataTable } from "@/components/data";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Dialog, EmptyState, Notice, Tabs } from "@/components/ui/misc";
-import { del, download, post, put, useApi } from "@/lib/api";
+import { del, download, post, put, uploadWithProgress, useApi } from "@/lib/api";
 import { ENTITY_COLOR, SERIES, cn, fmt, fmtDate } from "@/lib/utils";
 
 const monthLabel = (m: string) => new Date(`${m}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
@@ -96,6 +96,20 @@ export default function AdSpendPage() {
   const platforms = data?.platforms ?? [];
   const chartData = useMemo(() => (data?.months ?? []).map((m: any) => ({ ...m, label: monthLabel(m.month) })), [data]);
   const refresh = () => { mutate(); mutateR(); };
+  const trackerInput = useRef<HTMLInputElement>(null);
+  const [trackerResult, setTrackerResult] = useState<any>(null);
+  const [importing, setImporting] = useState(false);
+  const importTracker = async (file: File) => {
+    setImporting(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const r = await uploadWithProgress("/api/ad-spend/import-tracker", form, () => {});
+      setTrackerResult(r);
+      refresh();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setImporting(false); if (trackerInput.current) trackerInput.current.value = ""; }
+  };
 
   const saveRecharge = async () => {
     try {
@@ -129,6 +143,10 @@ export default function AdSpendPage() {
         <div className="ml-auto flex flex-wrap gap-2">
           {can("manage_recharges") && <Button onClick={() => setRcEdit({ recharge_date: today(), ad_platform: "meta_ads", amount: "", payment_mode: "", reference: "", notes: "" })}><Plus /> Add recharge</Button>}
           <Button variant="outline" onClick={() => download("/api/exports/ad-spend-tracker", "PurFerme_Ad_Spend_Tracker.xlsx").catch((e) => toast.error(e.message))}><Download /> Excel</Button>
+          {can("manage_recharges") && <>
+            <input ref={trackerInput} type="file" accept=".xlsx" className="hidden" onChange={(e) => e.target.files?.[0] && importTracker(e.target.files[0])} />
+            <Button variant="outline" disabled={importing} title="Add recharges, wallet settings and ad data from an Ad Spend Tracker Excel file" onClick={() => trackerInput.current?.click()}><FileUp /> {importing ? "Importing…" : "Import tracker"}</Button>
+          </>}
           <Button variant="outline" title="Every recharge, wallet setting and imported report row in one Excel file" onClick={() => download("/api/exports/all-data", `PurFerme_All_Data_${today()}.xlsx`).catch((e) => toast.error(e.message))}><Download /> All data (backup)</Button>
         </div>
       </div>
@@ -229,6 +247,18 @@ export default function AdSpendPage() {
       </Card>
       <p className="text-xs text-muted-foreground">{data?.notes?.join(" ")} Upload new ad reports in <b>Upload Reports</b>; they appear here after import.</p>
 
+      {trackerResult && (
+        <Dialog open onClose={() => setTrackerResult(null)} title="Tracker imported">
+          <div className="space-y-2 text-sm">
+            <p><b>{trackerResult.recharges_added}</b> recharges added{trackerResult.recharges_already_there ? <> · {trackerResult.recharges_already_there} were already in the app</> : null}.</p>
+            <p><b>{trackerResult.ad_rows_added}</b> ad data rows added{trackerResult.months_added?.length ? <> for: {trackerResult.months_added.join(", ")}</> : null}.</p>
+            {trackerResult.months_already_in_app?.length > 0 && <p className="text-muted-foreground">Already in the app from your uploaded reports (left unchanged): {trackerResult.months_already_in_app.join(", ")}.</p>}
+            {trackerResult.wallets_updated?.length > 0 && <p>Wallet settings updated: {trackerResult.wallets_updated.join(", ")}.</p>}
+            {trackerResult.skipped_rows?.length > 0 && <div className="text-destructive">Skipped rows:<ul className="list-disc pl-5">{trackerResult.skipped_rows.map((s: string) => <li key={s}>{s}</li>)}</ul></div>}
+            {trackerResult.import_id && <p className="text-muted-foreground">The ad rows appear in Import History and can be rolled back there.</p>}
+          </div>
+        </Dialog>
+      )}
       <Dialog open={!!rcEdit} onClose={() => setRcEdit(null)} title={rcEdit?.id ? "Edit recharge" : "Add recharge"}>
         {rcEdit && (
           <div className="space-y-3">

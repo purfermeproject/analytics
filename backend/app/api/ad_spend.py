@@ -1,9 +1,10 @@
 """Simple ad spend & recharge dashboard, recharge log and wallet settings."""
 from __future__ import annotations
 
+import uuid
 from datetime import date
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -113,3 +114,33 @@ def set_wallet(ad_platform: str, body: WalletIn, request: Request, background: B
     audit(db, user, "ad_wallet_update", "setting", ad_platform, body.model_dump(), request)
     schedule_sheet_sync(background, db)
     return w[ad_platform]
+
+
+@router.post("/ad-spend/import-tracker")
+async def import_tracker_file(request: Request, background: BackgroundTasks, file: UploadFile = File(...),
+                              db: Session = Depends(get_db), user: CurrentUser = Depends(require("manage_recharges"))):
+    """Add the recharges, wallet settings and ad data from an Ad Spend Tracker workbook to the database."""
+    from ..ingestion.tracker_import import TrackerError, import_tracker
+    data = await file.read(30 * 1024 * 1024 + 1)
+    if len(data) > 30 * 1024 * 1024:
+        raise HTTPException(413, "The tracker file is larger than 30 MB")
+    try:
+        result = import_tracker(db, data, file.filename or "Ad_Spend_Tracker.xlsx", user.email)
+    except TrackerError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if result["import_id"]:
+        try:  # keep the original workbook with the import, like any other upload
+            from ..models import ImportRecord, UploadBatch
+            from ..storage import get_storage
+            imp = db.get(ImportRecord, uuid.UUID(result["import_id"]))
+            path = f"trackers/{imp.id}/{file.filename or 'tracker.xlsx'}"
+            get_storage().put(path, data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            imp.storage_path = path
+            db.get(UploadBatch, imp.batch_id).storage_path = path
+            db.commit()
+        except Exception:  # noqa: BLE001 - the data itself is already saved
+            db.rollback()
+    audit(db, user, "tracker_import", "recharge", None,
+          {k: v for k, v in result.items() if k != "skipped_rows"}, request)
+    schedule_sheet_sync(background, db)
+    return result
