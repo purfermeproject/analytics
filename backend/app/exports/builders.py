@@ -67,7 +67,15 @@ def to_xlsx(sheets: dict[str, tuple[list[str], list[list]]], title: str = "Pur' 
     return buf.getvalue()
 
 
+class PdfUnavailable(RuntimeError):
+    pass
+
+
 def to_pdf(title: str, subtitle: str, sections: list[tuple[str, list[str], list[list]]], notes: list[str] | None = None) -> bytes:
+    try:
+        import reportlab  # noqa: F401
+    except ImportError as e:  # not installed on Vercel (see requirements-extras.txt)
+        raise PdfUnavailable("PDF export is not installed on this server — download Excel instead.") from e
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet

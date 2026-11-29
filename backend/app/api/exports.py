@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from .. import reports as R
 from ..auth import CurrentUser, require
 from ..db import get_db
-from ..exports.builders import to_csv, to_pdf, to_xlsx
+from ..exports.builders import PdfUnavailable, to_csv, to_xlsx
+from ..exports.builders import to_pdf as _to_pdf
 from ..kpi import analytics as A
 from ..kpi import periods
 from ..kpi.data import Filters
@@ -33,6 +34,13 @@ REPORTS = {
     "master_advertising": ("Standardised advertising data (all platforms)", lambda ctx, f, db: R.master_ads(db, 500_000, f.start, f.end)),
     "master_sales": ("Standardised sales data (all platforms)", lambda ctx, f, db: R.master_sales(db, 500_000, f.start, f.end)),
 }
+
+
+def to_pdf(*a, **k) -> bytes:
+    try:
+        return _to_pdf(*a, **k)
+    except PdfUnavailable as e:
+        raise HTTPException(501, str(e)) from e
 
 
 def _send(data: bytes, filename: str, media: str) -> StreamingResponse:

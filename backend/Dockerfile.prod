@@ -2,8 +2,8 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MIGRATIONS_DIR=/app/backend/migrations
 WORKDIR /app/backend
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/requirements.txt backend/requirements-extras.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-extras.txt
 COPY backend/app ./app
 COPY backend/scripts ./scripts
 COPY backend/migrations ./migrations
