@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import * as React from "react";
-import { useApi } from "@/lib/api";
+import { API_URL, useApi } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { authEnabled, authMode, localToken, setLocalToken, signOut, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -155,7 +155,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {error ? (
               <div className="rounded-lg border border-dashed p-8 text-center text-sm">
                 <p className="font-medium">Cannot reach the analytics API</p>
-                <p className="mt-1 text-muted-foreground">{error.message}. Check that the backend is running and NEXT_PUBLIC_API_URL is correct.</p>
+                <p className="mt-1 text-muted-foreground">{error.message}. The website is calling <b>{API_URL}</b>.</p>
+                {typeof window !== "undefined" && API_URL.includes("localhost") && !window.location.hostname.includes("localhost") ? (
+                  <p className="mt-2 text-muted-foreground">This site was built without <code>NEXT_PUBLIC_API_URL</code>. In Vercel, add it (your backend address) and <code>NEXT_PUBLIC_AUTH_MODE</code> = <code>local</code> to this project&apos;s Environment Variables, then redeploy.</p>
+                ) : (
+                  <p className="mt-2 text-muted-foreground">Check that the backend is running at that address, and that the backend&apos;s CORS_ORIGINS includes <b>{typeof window !== "undefined" ? window.location.origin : ""}</b>.</p>
+                )}
               </div>
             ) : page && me && !me.permissions.includes(page.perm) ? (
               <div className="rounded-lg border border-dashed p-8 text-center text-sm">Your role (<b>{me.role}</b>) does not have access to {page.label}.</div>
