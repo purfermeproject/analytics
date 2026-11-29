@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from ..kpi.analytics import clean
 from ..models import Recharge
 from ..platforms import AD_PLATFORMS
 from ..settings_store import get_setting, set_setting
+from .imports import schedule_sheet_sync
 
 router = APIRouter(prefix="/api", tags=["ad spend"])
 
@@ -57,18 +58,20 @@ def list_recharges(db: Session = Depends(get_db), _: CurrentUser = Depends(requi
 
 
 @router.post("/recharges")
-def add_recharge(body: RechargeIn, request: Request, db: Session = Depends(get_db), user: CurrentUser = Depends(require("manage_recharges"))):
+def add_recharge(body: RechargeIn, request: Request, background: BackgroundTasks, db: Session = Depends(get_db), user: CurrentUser = Depends(require("manage_recharges"))):
     if body.ad_platform not in AD_PLATFORMS:
         raise HTTPException(400, "Unknown ad platform")
     r = Recharge(**body.model_dump(), created_by=user.email)
     db.add(r)
     db.commit()
     audit(db, user, "recharge_add", "recharge", str(r.id), {"platform": r.ad_platform, "amount": r.amount, "date": str(r.recharge_date)}, request)
-    return _out(r)
+    out = _out(r)
+    schedule_sheet_sync(background, db)
+    return out
 
 
 @router.put("/recharges/{rid}")
-def edit_recharge(rid: int, body: RechargeIn, request: Request, db: Session = Depends(get_db), user: CurrentUser = Depends(require("manage_recharges"))):
+def edit_recharge(rid: int, body: RechargeIn, request: Request, background: BackgroundTasks, db: Session = Depends(get_db), user: CurrentUser = Depends(require("manage_recharges"))):
     r = db.get(Recharge, rid)
     if not r:
         raise HTTPException(404, "Recharge not found")
@@ -78,16 +81,19 @@ def edit_recharge(rid: int, body: RechargeIn, request: Request, db: Session = De
         setattr(r, k, v)
     db.commit()
     audit(db, user, "recharge_edit", "recharge", str(rid), body.model_dump(mode="json"), request)
-    return _out(r)
+    out = _out(r)
+    schedule_sheet_sync(background, db)
+    return out
 
 
 @router.delete("/recharges/{rid}")
-def delete_recharge(rid: int, request: Request, db: Session = Depends(get_db), user: CurrentUser = Depends(require("manage_recharges"))):
+def delete_recharge(rid: int, request: Request, background: BackgroundTasks, db: Session = Depends(get_db), user: CurrentUser = Depends(require("manage_recharges"))):
     r = db.get(Recharge, rid)
     if r:
         audit(db, user, "recharge_delete", "recharge", str(rid), _out(r), request)
         db.delete(r)
         db.commit()
+        schedule_sheet_sync(background, db)
     return {"deleted": bool(r)}
 
 
@@ -97,7 +103,7 @@ class WalletIn(BaseModel):
 
 
 @router.put("/ad-wallets/{ad_platform}")
-def set_wallet(ad_platform: str, body: WalletIn, request: Request, db: Session = Depends(get_db),
+def set_wallet(ad_platform: str, body: WalletIn, request: Request, background: BackgroundTasks, db: Session = Depends(get_db),
                user: CurrentUser = Depends(require("manage_recharges"))):
     if ad_platform not in AD_PLATFORMS:
         raise HTTPException(404, "Unknown ad platform")
@@ -105,4 +111,5 @@ def set_wallet(ad_platform: str, body: WalletIn, request: Request, db: Session =
     w[ad_platform] = body.model_dump()
     set_setting(db, "ad_wallets", w, user.email)
     audit(db, user, "ad_wallet_update", "setting", ad_platform, body.model_dump(), request)
+    schedule_sheet_sync(background, db)
     return w[ad_platform]

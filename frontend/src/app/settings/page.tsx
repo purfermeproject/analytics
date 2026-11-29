@@ -148,7 +148,7 @@ function Sheets() {
   const [sid, setSid] = useState("");
   const [auto, setAuto] = useState(true);
   useEffect(() => { if (data) { setSid(data.spreadsheet_id ?? ""); setAuto(data.auto_sync); } }, [data]);
-  const sync = async (retry = false) => { try { await post(`/api/sheets/sync${retry ? "?retry=true" : ""}`); toast.success("Sync started"); setTimeout(() => mutate(), 3000); } catch (e: any) { toast.error(e.message); } };
+  const sync = async (retry = false) => { try { const r: any = await post(`/api/sheets/sync${retry ? "?retry=true" : ""}`); if (r?.run_status) { r.run_status === "success" ? toast.success("Google Sheet updated") : toast.error(`Sync ${r.run_status}: ${r.last_run?.error || "see the status below"}`); } else toast.success("Sync started"); setTimeout(() => mutate(), 3000); } catch (e: any) { toast.error(e.message); } };
   if (!data) return null;
   return (
     <div className="space-y-4">

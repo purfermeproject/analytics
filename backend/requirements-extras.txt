@@ -1,5 +1,2 @@
-# Optional features: PDF exports, Google Sheets sync, Supabase login (RS256 tokens).
-# Installed by Docker / Render / CI; left out on Vercel to keep the function small.
+# Optional: PDF exports. Installed by Docker / Render / CI; left out on Vercel to keep the function small.
 reportlab>=4.0
-google-auth>=2.30
-PyJWT[crypto]>=2.8

@@ -22,7 +22,7 @@ from ..settings_store import get_setting
 from .client import SheetsClient, SheetsError, a1
 
 TABS = [
-    "Executive Summary", "Daily Performance", "Weekly Performance", "Monthly Performance", "Quarterly Performance",
+    "Ad Spend & Wallet", "Recharges", "Executive Summary", "Daily Performance", "Weekly Performance", "Monthly Performance", "Quarterly Performance",
     "Yearly Performance", "Platform Performance", "Product Performance", "Advertising Performance", "Campaign Performance",
     "Profitability", "Inventory", "Master Sales Data", "Master Advertising Data", "Product Master", "Import History",
 ]
@@ -38,12 +38,49 @@ def _cell(v):
     return v
 
 
+def ad_spend_table(db: Session) -> tuple[list[str], list[list]]:
+    """Month × platform spend, results and wallet, from the first month with data to the latest."""
+    from ..kpi.ad_wallet import ad_spend_dashboard
+    probe = ad_spend_dashboard(db)
+    start, end = probe["data_from"], probe["to"]
+    if not start:
+        return ["Month", "Platform"], []
+    d = ad_spend_dashboard(db, start, end)
+    cols = ["Month", "Platform", "Spend (₹)", "GST (₹)", "Spend incl. GST (₹)", "Recharged (₹)", "Wallet balance (₹)",
+            "Impressions", "Clicks", "CTR (%)", "CPC (₹)", "Orders", "Revenue (₹)", "ROAS", "Cost per order (₹)"]
+    rows = []
+    rnd = lambda v, n=2: None if v is None else round(float(v), n)  # noqa: E731
+    for p in d["platforms"]:
+        for r in p["rows"]:
+            if not (r["has_data"] or r["recharged"]):
+                continue
+            rows.append([r["month"].strftime("%b %Y"), p["label"], rnd(r["spend"]), rnd(r["gst"]), rnd(r["spend_incl_gst"]),
+                         rnd(r["recharged"]), rnd(r["wallet_balance"]), rnd(r["impressions"], 0), rnd(r["clicks"], 0),
+                         None if r["ctr"] is None else round(r["ctr"] * 100, 2), rnd(r["cpc"]), rnd(r["orders"], 0),
+                         rnd(r["revenue"]), rnd(r["roas"]), rnd(r["cost_per_order"])])
+    rows.sort(key=lambda x: (datetime.strptime(x[0], "%b %Y"), x[1]))
+    return cols, rows
+
+
+def recharges_table(db: Session) -> tuple[list[str], list[list]]:
+    from sqlalchemy import select
+
+    from ..models import Recharge
+    from ..platforms import AD_PLATFORMS
+    cols = ["Date", "Platform", "Amount (₹)", "Payment mode", "Reference", "Notes", "Entered by"]
+    q = select(Recharge).order_by(Recharge.recharge_date, Recharge.id)
+    return cols, [[r.recharge_date, AD_PLATFORMS.get(r.ad_platform, r.ad_platform), float(r.amount), r.payment_mode,
+                   r.reference, r.notes, r.created_by] for r in db.scalars(q)]
+
+
 def build_tabs(db: Session) -> dict[str, list[list]]:
     ctx = A.Ctx.load(db)
     w = R.default_windows(db, today_ist(), ctx.fy_month)
     fy = Filters(*w["fytd"])
     limit = get_settings().sheets_max_master_rows
     tables: dict[str, R.Table] = {
+        "Ad Spend & Wallet": ad_spend_table(db),
+        "Recharges": recharges_table(db),
         "Executive Summary": R.executive_summary(ctx, w["as_of"][1]),
         "Daily Performance": R.period_performance(ctx, "day", *w["day"]),
         "Weekly Performance": R.period_performance(ctx, "week", *w["week"]),

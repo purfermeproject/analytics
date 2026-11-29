@@ -37,7 +37,15 @@ def schedule_sheet_sync(background: BackgroundTasks, db: Session) -> bool:
         from ..sheets.sync import run_sync
         with SessionLocal() as session:
             run_sync(session, "auto")
-    background.add_task(_run)
+    import os
+    if os.environ.get("VERCEL"):
+        # serverless: work after the response may be frozen, so sync before answering (a few seconds)
+        try:
+            _run()
+        except Exception:  # recorded in the sync history; never fail the user's action
+            pass
+    else:
+        background.add_task(_run)
     return True
 
 

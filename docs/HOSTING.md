@@ -77,7 +77,7 @@ each request can run up to 60 s. Vercel's free Hobby plan is for non-commercial 
    | `RUN_MIGRATIONS` | `true` |
    | `AUTO_CREATE_TABLES` | `false` |
    | `ENVIRONMENT` | `production` |
-   | `SHEETS_AUTO_SYNC` | `false` |
+   | `SHEETS_AUTO_SYNC` | `false` (set `true` after the Google Sheets setup below) |
    | `MAX_UPLOAD_BYTES` | `4000000` |
    | `APP_SECRET_KEY` | a long random value (e.g. from `python -c "import secrets;print(secrets.token_urlsafe(48))"`) |
    | `ADMIN_EMAIL` | your email (first login) |
@@ -99,6 +99,27 @@ Open the website → sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` → **Setting
 Never put `DATABASE_URL`, `APP_SECRET_KEY` or `ADMIN_PASSWORD` in the website project.
 
 ---
+
+## Google Sheets copy of your data (optional, recommended)
+
+The app keeps its data in PostgreSQL and writes a **Google Sheet** copy automatically after every import,
+recharge or wallet change. Tabs include **Ad Spend & Wallet** (month × platform: spend, GST, recharged,
+wallet balance, clicks, orders, revenue, ROAS), **Recharges** (every top-up with date and payment mode),
+**Master Advertising Data**, **Master Sales Data**, monthly/weekly/daily performance and import history.
+The sheet is rewritten on each sync — make changes in the app, not in the sheet.
+
+1. **Google Cloud project:** console.cloud.google.com → create a project → **APIs & Services → Library** →
+   enable **Google Sheets API**.
+2. **Service account:** **IAM & Admin → Service Accounts → Create** (any name, no roles needed) → open it →
+   **Keys → Add key → JSON**. A `.json` file downloads. Keep it private.
+3. **Spreadsheet:** create a new Google Sheet (e.g. "Pur' Ferme Data") → **Share** → paste the service
+   account's email (`…@….iam.gserviceaccount.com`, shown in the JSON as `client_email`) → **Editor**.
+4. **Vercel → backend project → Settings → Environment Variables:**
+   - `GOOGLE_SERVICE_ACCOUNT_JSON` = the **entire contents** of the `.json` file (open it in Notepad, copy all)
+   - `GOOGLE_SHEETS_SPREADSHEET_ID` = the long ID in the sheet's URL, between `/d/` and `/edit`
+   - `SHEETS_AUTO_SYNC` = `true`
+   Then **Redeploy**.
+5. In the app: **Settings → Google Sheets → Sync now**. The tabs appear in your sheet within a few seconds.
 
 ## After hosting
 - The hosted app starts empty: upload your reports (Upload Reports → Import all ready reports) and add recharges.

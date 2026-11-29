@@ -459,7 +459,8 @@ def profitability(ctx: Ctx, f: Filters, by: str = "channel") -> dict:
     if sales.empty:
         total_ads = sums(ads, ["spend"])["spend"]
         empty_totals = {k: None for k in ("revenue", "revenue_ex_gst", "net_realised_revenue", "cogs", "gross_profit", "gross_margin_pct",
-                                          "contribution_margin", "contribution_margin_pct", "mer", "break_even_roas", "settlement_amount")}
+                                          "contribution_margin", "contribution_margin_pct", "mer", "break_even_roas", "settlement_amount", "marketplace_commission", "fulfilment_charges",
+                                          "shipping_charges", "packaging_cost", "other_deductions")}
         msg = ("No sales reports cover this period, so revenue, gross profit and contribution margin cannot be calculated. "
                "Upload Shopify orders or marketplace sales reports to complete the P&L.")
         roas = safe_div(sums(ads, ["attributed_revenue"])["attributed_revenue"], total_ads)

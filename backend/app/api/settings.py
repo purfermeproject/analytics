@@ -175,7 +175,8 @@ def sheets_config(body: SheetsConfig, request: Request, db: Session = Depends(ge
 @router.post("/sheets/sync")
 def sheets_sync(background: BackgroundTasks, retry: bool = False, wait: bool = False, db: Session = Depends(get_db),
                 user: CurrentUser = Depends(require("sheets_sync"))):
-    if wait:
+    import os
+    if wait or os.environ.get("VERCEL"):  # serverless: run before answering
         run = run_sync(db, "retry" if retry else "manual")
         return sync_status(db) | {"run_status": run.status}
 
