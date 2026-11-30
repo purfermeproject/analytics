@@ -39,3 +39,14 @@ def test_default_meta_export():
     assert (c["attributed_orders"], c["attributed_revenue"]) == (0, 0)   # add-to-cart value is not purchase value
     assert a["currency"] == "INR" and not a["is_daily"]
     assert (a["period_start"], a["period_end"]) == (date(2026, 10, 1), date(2026, 10, 31))
+
+
+def test_meta_no_data_available_months(client):
+    header = ('"Reporting starts","Reporting ends","Ad name","Ad delivery","Attribution setting",Results,"Result indicator",'
+              '"Amount spent (INR)",Impressions,Reach,"Link clicks","Purchase ROAS (return on ad spend)"\n')
+    data = (header + '"No data available."\n').encode()
+    for name in ("Meta_Ads_Feb_2026.csv", "Meta_Ads_March_2026.csv"):  # identical bytes, different months
+        r = client.post("/api/uploads", files=[("files", (name, data, "text/csv"))], data={"auto_commit": "true"}).json()
+        imp = r["uploads"][0]["imports"][0]
+        assert imp["status"] == "committed" and not imp.get("failed_records"), imp
+        assert "No data available" in imp["note"]

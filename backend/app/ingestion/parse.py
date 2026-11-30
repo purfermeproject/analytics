@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from .datasets import DATE_FIELD, FIELDS
+NO_DATA_RE = re.compile(r"^\s*(no (data|results|records)( available| found| to display)?|there is no data)\b", re.IGNORECASE)
+
 from .normalize import ParseError, detect_currency, is_blank, parse_bool, parse_date_series, parse_number, parse_str
 from .processors import ParseContext, get_processor
 from .readers import RawSheet
@@ -31,6 +33,7 @@ class ParsedReport:
     records: list[dict] = field(default_factory=list)
     errors: list[dict] = field(default_factory=list)
     report_issues: list[str] = field(default_factory=list)  # blocking, report-level problems
+    no_data_message: str | None = None  # e.g. Meta's "No data available." line
     period: tuple[date, date] | None = None
     period_source: str | None = None
     skipped_rows: int = 0
@@ -119,6 +122,9 @@ def parse_sheet(
         if all(is_blank(v) for v in vals):
             continue
         first = next((str(v).strip() for v in vals if not is_blank(v)), "")
+        if sum(not is_blank(v) for v in vals) == 1 and NO_DATA_RE.match(first):
+            rep.no_data_message = first  # the platform says there is nothing for this period
+            continue
         if any(rx.search(first) for rx in skip_res):
             rep.skipped_rows += 1
             ctx.error(excel_row, "Summary/total row skipped (not a data record)", raw=first, severity="skipped")

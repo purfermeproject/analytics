@@ -347,7 +347,7 @@ def build_preview(db: Session, imp: ImportRecord, sheet: RawSheet | None = None,
         ImportRecord.checksum == imp.checksum, ImportRecord.id != imp.id,
         ImportRecord.status.in_(COMMITTED_STATUSES),
         (ImportRecord.sheet_name == imp.sheet_name) if imp.sheet_name else ImportRecord.sheet_name.is_(None),
-    ).limit(1))
+    ).limit(1)) if rows else None  # empty exports (e.g. "No data available.") are identical for every month
 
     for e in parsed.errors[:ERROR_LIMIT]:
         db.add(ImportError_(import_id=imp.id, **e))
@@ -385,10 +385,12 @@ def build_preview(db: Session, imp: ImportRecord, sheet: RawSheet | None = None,
         "duplicate_file_of": str(dup_of) if dup_of else None,
         "sample_records": [{k: _jsonable(v) for k, v in r.items() if k not in ("record_key",)} for r in rows[:10]],
     }
-    if not rows and parsed.data_rows and not parsed.report_issues:
+    if not rows and (parsed.data_rows or parsed.no_data_message) and not parsed.report_issues:
         period = f" for {parsed.period[0]:%d %b %Y} – {parsed.period[1]:%d %b %Y}" if parsed.period else ""
-        imp.preview["info"] = [f"No activity in this file{period}: all {parsed.data_rows} rows show zero spend and zero clicks, "
-                               "so there is nothing to add. This is normal for a month when no ads were running."]
+        why = (f"the report says “{parsed.no_data_message.strip()}”" if not parsed.data_rows
+               else f"all {parsed.data_rows} rows show zero spend and zero clicks")
+        imp.preview["info"] = [f"No activity in this file{period}: {why}, so there is nothing to add. "
+                               "This is normal for a month when no ads were running."]
     if parsed.report_issues:
         imp.status = "needs_period" if any("period" in i.lower() for i in parsed.report_issues) else "needs_mapping"
     elif dup_of:
