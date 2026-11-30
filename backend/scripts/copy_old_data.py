@@ -66,12 +66,13 @@ def main() -> None:
     print(f"To:   {target_engine.url.render_as_string(hide_password=True)}")
     print("Mode: CHECK ONLY (nothing is written)\n" if a.check else "")
 
-    idmap: dict[str, dict] = {"products": {}, "report_templates": {}}
     fk_targets = {}  # (table, column) -> referenced table
     for t in Base.metadata.sorted_tables:
         for c in t.columns:
             for fk in c.foreign_keys:
                 fk_targets[(t.name, c.name)] = fk.column.table.name
+    # old id -> new id for every integer-keyed table that other tables point to (products, templates, events…)
+    idmap: dict[str, dict] = {ref: {} for ref in set(fk_targets.values()) if int_pk(Base.metadata.tables[ref])}
 
     totals = []
     with src.connect() as s, target_engine.connect() as d:
@@ -111,7 +112,7 @@ def main() -> None:
                         added += merge_setting(d, t, row, exists, a.check)
                     else:
                         kept += 1
-                    if t.name in NATURAL and pk:
+                    if t.name in idmap and pk and exists is not True:
                         idmap[t.name][old_id] = exists
                     continue
                 sp = d.begin_nested()
@@ -119,7 +120,7 @@ def main() -> None:
                     res = d.execute(t.insert().values(**row))
                     sp.commit()
                     added += 1
-                    if t.name in NATURAL and pk:
+                    if t.name in idmap and pk:
                         idmap[t.name][old_id] = res.inserted_primary_key[0]
                 except Exception:
                     sp.rollback()
@@ -174,8 +175,9 @@ def find_existing(d, t, row):
                   and isinstance(c.type.python_type if hasattr(c.type, "python_type") else None, type)
                   and _plain(c)]
         conds = [t.c[c].is_(None) if row[c] is None else t.c[c] == row[c] for c in simple]
-        if conds and d.execute(select(t.c[int_pk(t)]).where(*conds).limit(1)).first():
-            return True
+        found = d.execute(select(t.c[int_pk(t)]).where(*conds).limit(1)).first() if conds else None
+        if found:
+            return found[0]
     return None
 
 

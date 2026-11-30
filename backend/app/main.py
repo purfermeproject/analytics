@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
 
 from . import models  # noqa: F401 - register tables
-from .api import ad_spend, analytics, exports, imports, login, products, settings, templates
+from .api import ad_spend, analytics, events, exports, imports, login, products, settings, templates
 from .config import get_settings
 from .db import Base, SessionLocal, get_engine
 from .ingestion.registry import seed_templates
@@ -152,7 +152,7 @@ def create_app() -> FastAPI:
             return resp
 
 
-    for r in (login, analytics, ad_spend, imports, products, templates, settings, exports):
+    for r in (login, analytics, ad_spend, events, imports, products, templates, settings, exports):
         app.include_router(r.router)
 
     @app.get("/", include_in_schema=False)

@@ -15,6 +15,8 @@ from .. import models as M
 
 SHEETS = [
     ("Recharges", M.Recharge, None),
+    ("Events", M.Event, None),
+    ("Event charges", M.EventExpense, None),
     ("Ad data", M.AdPerformance, None),
     ("Sales data", M.SalesPerformance, None),
     ("Settlements", M.FinancialTransaction, None),

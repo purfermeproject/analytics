@@ -22,7 +22,7 @@ from ..settings_store import get_setting
 from .client import SheetsClient, SheetsError, a1
 
 TABS = [
-    "Ad Spend & Wallet", "Recharges", "Executive Summary", "Daily Performance", "Weekly Performance", "Monthly Performance", "Quarterly Performance",
+    "Ad Spend & Wallet", "Recharges", "Events", "Event Charges", "Executive Summary", "Daily Performance", "Weekly Performance", "Monthly Performance", "Quarterly Performance",
     "Yearly Performance", "Platform Performance", "Product Performance", "Advertising Performance", "Campaign Performance",
     "Profitability", "Inventory", "Master Sales Data", "Master Advertising Data", "Product Master", "Import History",
 ]
@@ -73,6 +73,28 @@ def recharges_table(db: Session) -> tuple[list[str], list[list]]:
                    r.reference, r.notes, r.created_by] for r in db.scalars(q)]
 
 
+def events_table(db: Session) -> tuple[list[str], list[list]]:
+    from ..api.events import events_summary
+    cols = ["Start date", "End date", "Event", "Type", "City", "Venue", "Status", "Charges (₹, incl. GST)", "GST in charges (₹)",
+            "Sales at event (₹)", "Orders", "Net (₹)", "Paid personally (₹)", "Notes"]
+    items = sorted(events_summary(db)["items"], key=lambda i: (i["start_date"], i["id"]))
+    return cols, [[i["start_date"], i["end_date"], i["name"], i["event_type"], i["city"], i["venue"], i["status"], i["cost"], i["gst"],
+                   i["sales_amount"], i["orders"], i["net"], i["paid_personally"], i["notes"]] for i in items]
+
+
+def event_charges_table(db: Session) -> tuple[list[str], list[list]]:
+    from sqlalchemy import select
+
+    from ..models import Event, EventExpense
+    cols = ["Event date", "Event", "Charge date", "Category", "Description", "Amount (₹, incl. GST)", "GST (₹)", "Payment mode",
+            "Paid by", "Reference", "Notes"]
+    q = (select(Event, EventExpense).join(EventExpense, EventExpense.event_id == Event.id)
+         .order_by(Event.start_date, Event.id, EventExpense.expense_date, EventExpense.id))
+    return cols, [[e.start_date, e.name, x.expense_date, x.category, x.description, float(x.amount),
+                   None if x.gst_amount is None else float(x.gst_amount), x.payment_mode, x.paid_by, x.reference, x.notes]
+                  for e, x in db.execute(q)]
+
+
 def build_tabs(db: Session) -> dict[str, list[list]]:
     ctx = A.Ctx.load(db)
     w = R.default_windows(db, today_ist(), ctx.fy_month)
@@ -81,6 +103,8 @@ def build_tabs(db: Session) -> dict[str, list[list]]:
     tables: dict[str, R.Table] = {
         "Ad Spend & Wallet": ad_spend_table(db),
         "Recharges": recharges_table(db),
+        "Events": events_table(db),
+        "Event Charges": event_charges_table(db),
         "Executive Summary": R.executive_summary(ctx, w["as_of"][1]),
         "Daily Performance": R.period_performance(ctx, "day", *w["day"]),
         "Weekly Performance": R.period_performance(ctx, "week", *w["week"]),

@@ -434,6 +434,43 @@ class Recharge(TimestampMixin, Base):
     created_by: Mapped[str | None] = mapped_column(String(320))
 
 
+# --------------------------------------------------------------------------- physical events (entered manually)
+class Event(TimestampMixin, Base):
+    """A physical event (exhibition, pop-up, sampling...). Costs are the event_expenses lines."""
+
+    __tablename__ = "events"
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    city: Mapped[str | None] = mapped_column(String(120))
+    venue: Mapped[str | None] = mapped_column(String(200))
+    event_type: Mapped[str | None] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20), default="done", nullable=False)  # planned|done|cancelled
+    sales_amount: Mapped[float | None] = mapped_column(Money())  # sales made at the event (₹, as billed)
+    orders: Mapped[float | None] = mapped_column(Qty())
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(320))
+
+
+class EventExpense(TimestampMixin, Base):
+    """One charge for an event. paid_by = "Company" or the person who paid (for reimbursements)."""
+
+    __tablename__ = "event_expenses"
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
+    expense_date: Mapped[date | None] = mapped_column(Date)
+    category: Mapped[str] = mapped_column(String(60), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(300))
+    amount: Mapped[float] = mapped_column(Money(), nullable=False)  # total paid, incl. GST
+    gst_amount: Mapped[float | None] = mapped_column(Money())  # GST included in amount, if known
+    payment_mode: Mapped[str | None] = mapped_column(String(40))
+    paid_by: Mapped[str] = mapped_column(String(120), default="Company", nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(320))
+
+
 # --------------------------------------------------------------------------- file storage in PostgreSQL
 class StoredFile(Base):
     """Original uploaded reports when STORAGE_BACKEND=database (no separate file storage needed)."""

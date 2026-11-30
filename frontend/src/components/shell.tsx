@@ -1,6 +1,6 @@
 "use client";
 import {
-  BarChart3, Boxes, ChevronsLeft, ChevronsRight, CloudUpload, FileSpreadsheet, Gauge, History, Layers, LogOut, Megaphone,
+  BarChart3, Boxes, CalendarDays, ChevronsLeft, ChevronsRight, CloudUpload, FileSpreadsheet, Gauge, History, Layers, LogOut, Megaphone,
   IndianRupee, Menu, Moon, Package, Settings, ShoppingCart, Sun, Target, TrendingUp, Wallet, Wand2,
 } from "lucide-react";
 import Link from "next/link";
@@ -23,6 +23,7 @@ export const useCan = () => {
 
 export const NAV = [
   { href: "/ad-spend", label: "Ad Spend & Recharges", icon: IndianRupee, perm: "view_advertising", simple: true },
+  { href: "/events", label: "Events", icon: CalendarDays, perm: "view_advertising", simple: true },
   { href: "/", label: "Executive Overview", icon: Gauge, perm: "view_overview", filters: true },
   { href: "/upload", label: "Upload Reports", icon: CloudUpload, perm: "upload", simple: true },
   { href: "/sales", label: "Sales Analytics", icon: ShoppingCart, perm: "view_sales", filters: true },

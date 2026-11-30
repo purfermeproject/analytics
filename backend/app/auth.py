@@ -49,6 +49,7 @@ PERMISSIONS: dict[str, set[str]] = {
     "export": ALL,
     "sheets_sync": {"admin", "marketing", "operations"},
     "manage_recharges": {"admin", "marketing"},
+    "manage_events": {"admin", "marketing"},
 }
 
 DEV_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
