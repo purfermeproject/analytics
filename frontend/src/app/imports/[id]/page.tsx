@@ -69,6 +69,7 @@ export default function ImportDetail() {
 
       {imp.error_details && <Notice tone="danger">{imp.error_details}</Notice>}
       {p.report_issues?.map((x: string, i: number) => <Notice key={i} tone="warning">{x}</Notice>)}
+      {p.info?.map((x: string, i: number) => <Notice key={`i${i}`}>{x}</Notice>)}
       {p.ambiguous && <Notice tone="warning">Two report types matched almost equally. Confirm the report type below before importing.</Notice>}
       {p.duplicate_file_of && !committed && (
         <Notice tone="warning">

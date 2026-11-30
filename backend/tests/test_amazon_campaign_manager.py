@@ -63,3 +63,11 @@ def test_reprocess_recognises_files_uploaded_before_template_existed(client, db)
     r = next(x for x in res if x["id"] == imp["id"])
     assert r["status"] == "ready" and r["recognised_as"].startswith("Amazon Ads")
     assert client.get(f"/api/imports/{imp['id']}").json()["preview"]["date_range"] == ["2026-09-01", "2026-09-30"]
+
+
+def test_month_with_no_activity_says_so(client):
+    zero = make([row("SP Cookies", "A1", "SP", "0", "0", "₹0.00", "0", "₹0.00"),
+                 row("SB Brand", "A2", "SB2", "0", "0", "₹0.00", "0", "₹0.00")])
+    imp = upload(client, "Amazon_Ads_Nov_2025.csv", zero, auto_commit="true")["imports"][0]
+    assert imp["status"] == "committed" and imp["inserted_records"] == 0
+    assert "No activity" in imp["note"] and "Nov 2025" in imp["note"]

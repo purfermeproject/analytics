@@ -385,6 +385,10 @@ def build_preview(db: Session, imp: ImportRecord, sheet: RawSheet | None = None,
         "duplicate_file_of": str(dup_of) if dup_of else None,
         "sample_records": [{k: _jsonable(v) for k, v in r.items() if k not in ("record_key",)} for r in rows[:10]],
     }
+    if not rows and parsed.data_rows and not parsed.report_issues:
+        period = f" for {parsed.period[0]:%d %b %Y} – {parsed.period[1]:%d %b %Y}" if parsed.period else ""
+        imp.preview["info"] = [f"No activity in this file{period}: all {parsed.data_rows} rows show zero spend and zero clicks, "
+                               "so there is nothing to add. This is normal for a month when no ads were running."]
     if parsed.report_issues:
         imp.status = "needs_period" if any("period" in i.lower() for i in parsed.report_issues) else "needs_mapping"
     elif dup_of:

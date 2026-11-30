@@ -62,6 +62,7 @@ def import_summary(imp: ImportRecord) -> dict:
         "rolled_back_at": imp.rolled_back_at, "file_size": imp.file_size, "checksum": imp.checksum, "error_details": imp.error_details,
         "new_records": p.get("new_records"), "updated_preview": p.get("updated_records"), "error_count": p.get("error_count"),
         "warning_count": p.get("warning_count"), "missing_product_rows": p.get("missing_product_rows"),
+        "note": (p.get("info") or [None])[0],
     })
 
 

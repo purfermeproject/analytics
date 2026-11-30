@@ -51,7 +51,8 @@ export function ImportTable({ rows, loading, compact, onChanged }: { rows?: any[
       { key: "report_start", label: "Period", render: (r) => r.report_start ? `${fmtDate(r.report_start)} – ${fmtDate(r.report_end)}` : "—" },
       { key: "total_records", label: "Rows", unit: "num" },
       { key: "new_records", label: "New / updated", value: (r) => r.inserted_records || r.new_records,
-        render: (r) => r.status === "committed" || r.status === "partial" ? `${r.inserted_records} / ${r.updated_records}` : r.new_records != null ? `${r.new_records} / ${r.updated_preview}` : "—" },
+        render: (r) => r.note ? <span className="text-xs text-muted-foreground" title={r.note}>No activity — nothing to add</span>
+          : r.status === "committed" || r.status === "partial" ? `${r.inserted_records} / ${r.updated_records}` : r.new_records != null ? `${r.new_records} / ${r.updated_preview}` : "—" },
       { key: "failed_records", label: "Errors", render: (r) => (r.failed_records || r.error_count) ? <Badge variant="danger">{r.failed_records || r.error_count}</Badge> : "0" },
       ...(compact ? [] : [{ key: "uploaded_at", label: "Uploaded", render: (r: any) => fmtDateTime(r.uploaded_at) }, { key: "uploaded_by", label: "By" }]),
     ]} />
