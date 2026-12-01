@@ -36,12 +36,10 @@ export default function EventsPage() {
   const choosePreset = (p: string) => { if (p === "custom") setCustom([from, to]); setPreset(p); try { localStorage.setItem("pf.events.preset", p); } catch { /* ignore */ } };
   const range = preset === "all" ? "" : `?from_month=${from}&to_month=${to}`;
   const { data, mutate } = useApi<any>(`/api/events${range}`);
-  const { data: ads } = useApi<any>(preset === "all" ? null : `/api/ad-spend?from_month=${from}&to_month=${to}`);
   const [evEdit, setEvEdit] = useState<any | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const t = data?.totals ?? {};
   const opts = data?.options ?? { event_types: [], categories: [], statuses: [], payment_modes: [] };
-  const adSpendInclGst = ads?.totals?.spend_incl_gst ?? null;
 
   const saveEvent = async () => {
     const body = { ...evEdit, end_date: evEdit.end_date || null, sales_amount: num(evEdit.sales_amount), orders: num(evEdit.orders),
@@ -73,12 +71,10 @@ export default function EventsPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Event charges" value={fmt(t.cost, "inr")} sub={`${t.events ?? 0} event${t.events === 1 ? "" : "s"}${t.paid_personally ? ` · ${fmt(t.paid_personally, "inr")} paid personally` : ""}`} />
         <Stat label="Sales at events" value={fmt(t.sales, "inr")} sub={t.orders != null ? `${fmt(t.orders)} orders` : "Enter sales on each event"} />
         <Stat label="Net (sales − charges)" value={fmt(t.net, "inr")} tone={t.net == null ? undefined : t.net < 0 ? "bad" : "good"} sub="Events with sales entered" />
-        <Stat label="Total marketing spend" value={preset === "all" ? "—" : fmt((adSpendInclGst ?? 0) + (t.cost ?? 0) || null, "inr")}
-          sub={preset === "all" ? "Choose a period to combine with ads" : `Ads ${fmt(adSpendInclGst, "inr")} (incl. GST) + events ${fmt(t.cost, "inr")}`} />
       </div>
 
       <Card>
